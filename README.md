@@ -58,7 +58,7 @@ The most interesting feature of utilux is its collection of aliases and producti
 - **Utilux Tools (`utilux-`):**
   - `utilux-install [file|url]` : Install a binary in your `$PATH` (Support url for binaries and deb files)
   - `utilux-share [file]` : Start a local Python server to share a file
-  - `utilux-ssh` : Manage local SSH keys
+  - `utilux-ssh` : One SSH key per service, linked to its hosts in `~/.ssh/config`
   - `utilux-skeln mount [path]` : Move a file/directory into a central store and leave a symlink behind
   - ...and more!
 
@@ -81,7 +81,7 @@ utilux-install-ln [FILE]  # Link a file into your $PATH
 utilux-setup              # Pick the software to install, then the setup modules to apply (VSCode, WezTerm, Claude Code, GNOME, KDE)
 utilux-setup-save         # Pick the setup modules to export into utilux, then optionally commit and push
 utilux-share [FILE]       # Start a web server to share files
-utilux-ssh                # SSH key utilities
+utilux-ssh                # one SSH key per service: add, link to hosts, show, list, delete
 utilux-update             # utilux self-update script
 utilux-update-config      # update your utilux configuration with latest changes
 utilux-mount-ssh          # wizard to mount a ssh directory into your fstab
@@ -172,4 +172,5 @@ So, naturally, some notes/scripts were written here:
 2. Files utilities
   - [Skeleton Directory (utilux-skeln)](./modules/scripts/README.md#skeleton-directory)
   - [Password-Protected Remote Vault (utilux-vault)](./modules/scripts/README.md#password-protected-vault)
+  - [SSH Keys (utilux-ssh)](./modules/scripts/README.md#ssh-keys)
   - [Mount Remote SSH Directory (utilux-mount-ssh)](./modules/scripts/README.md#mount-a-remote-ssh-directory)

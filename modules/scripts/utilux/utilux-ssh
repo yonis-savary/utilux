@@ -1,103 +1,273 @@
 #!/bin/sh
 
+# One key per service : ~/.ssh/<name> is used for the hosts linked to it, through ~/.ssh/config.d/<name>.conf,
+# which ~/.ssh/config includes. ssh then picks the right key by itself, no ssh-add needed.
+
+# Hosts may hold * or ?, and are split on purpose : no globbing
+set -f
+
+SSH_DIR="$HOME/.ssh"
+CONFIG_FILE="$SSH_DIR/config"
+CONFIG_DIR="$SSH_DIR/config.d"
+INCLUDE_LINE="Include config.d/*.conf"
+
 is_valid_key_name() {
-    if ! echo "$1" | grep -E '^[a-zA-Z0-9_\-\.]+$' > /dev/null; then
-        return 1
-    else
-        return 0
+    echo "$1" | grep -qE '^[a-zA-Z0-9_.-]+$'
+}
+
+is_valid_host() {
+    echo "$1" | grep -qE '^([a-zA-Z0-9_.-]+@)?[a-zA-Z0-9_.*?-]+$'
+}
+
+require_key_name() {
+    if [ -z "$1" ]; then
+        echo "Error: You must specify a key name."
+        help
+        exit 1
     fi
+    if ! is_valid_key_name "$1"; then
+        echo "Error: Invalid key name. Only alphanumeric characters, dots, dashes and underscores are allowed."
+        exit 1
+    fi
+}
+
+require_existing_key() {
+    require_key_name "$1"
+    if [ ! -f "$SSH_DIR/$1" ]; then
+        echo "Error: No key named $1 exists"
+        exit 1
+    fi
+}
+
+require_valid_hosts() {
+    for target in "$@"; do
+        if ! is_valid_host "$target"; then
+            echo "Error: Invalid host $target, expected host or user@host"
+            exit 1
+        fi
+    done
+}
+
+key_config_path() {
+    echo "$CONFIG_DIR/$1.conf"
+}
+
+# ~/.ssh/config must include config.d before any Host block : an Include placed after one only applies to it
+ensure_ssh_config() {
+    mkdir -p "$SSH_DIR" "$CONFIG_DIR"
+    chmod 700 "$SSH_DIR" "$CONFIG_DIR"
+    touch "$CONFIG_FILE"
+    chmod 600 "$CONFIG_FILE"
+
+    if grep -qxF "$INCLUDE_LINE" "$CONFIG_FILE"; then
+        return
+    fi
+
+    tmp=$(mktemp)
+    { echo "# Keys managed by utilux-ssh"; echo "$INCLUDE_LINE"; echo ""; cat "$CONFIG_FILE"; } > "$tmp"
+    cat "$tmp" > "$CONFIG_FILE"
+    rm "$tmp"
+}
+
+# Writes every host the key is used for
+write_key_config() {
+    name="$1"
+    shift
+    require_valid_hosts "$@"
+
+    ensure_ssh_config
+    config_path=$(key_config_path "$name")
+    {
+        echo "# Managed by utilux-ssh, key $name"
+        for target in "$@"; do
+            host="${target#*@}"
+            echo ""
+            echo "Host $host"
+            [ "$host" != "$target" ] && echo "    User ${target%@*}"
+            echo "    IdentityFile ~/.ssh/$name"
+            echo "    IdentitiesOnly yes"
+            echo "    AddKeysToAgent yes"
+        done
+    } > "$config_path"
+    chmod 600 "$config_path"
+}
+
+hosts_of() {
+    config_path=$(key_config_path "$1")
+    [ -f "$config_path" ] || return 0
+    awk '$1 == "Host" { printf "%s%s", sep, $2; sep = ", " }' "$config_path"
+}
+
+# The hosts of a key, one per line, as given to link : host or user@host
+targets_of() {
+    config_path=$(key_config_path "$1")
+    [ -f "$config_path" ] || return 0
+    awk '
+        function flush() { if (host != "") print (user != "" ? user "@" : "") host }
+        $1 == "Host" { flush(); host = $2; user = "" }
+        $1 == "User" { user = $2 }
+        END { flush() }
+    ' "$config_path"
+}
+
+# Whether the host of the first target is the host of one of the others
+host_is_in() {
+    host="${1#*@}"
+    shift
+    for other in "$@"; do
+        [ "$host" = "${other#*@}" ] && return 0
+    done
+    return 1
+}
+
+# The current targets of a key, minus those whose host is given
+targets_without() {
+    name="$1"
+    shift
+    for target in $(targets_of "$name"); do
+        host_is_in "$target" "$@" || echo "$target"
+    done
 }
 
 add_new_ssh_key() {
     name="$1"
-    public_key_path="$HOME/.ssh/$name.pub"
+    shift
+    private_key_path="$SSH_DIR/$name"
 
-    if [ -f "$public_key_path" ]
-    then
+    if [ -f "$private_key_path" ] || [ -f "$private_key_path.pub" ]; then
         echo "Key named $name already exists"
         exit 1
     fi
+    require_valid_hosts "$@"
 
-    ssh-keygen -q -N "" -t ed25519 -f ~/.ssh/$name
+    mkdir -p "$SSH_DIR"
+    chmod 700 "$SSH_DIR"
+
+    if [ -n "$WITH_PASSPHRASE" ]; then
+        ssh-keygen -q -t ed25519 -C "$name@$(hostname)" -f "$private_key_path" || exit 1
+    else
+        ssh-keygen -q -N "" -t ed25519 -C "$name@$(hostname)" -f "$private_key_path" || exit 1
+    fi
 
     echo "✅ Key generated"
+    if [ $# -gt 0 ]; then
+        write_key_config "$name" "$@"
+        echo "✅ Used for $(hosts_of "$name")"
+    else
+        echo "ℹ️  Not linked to any host yet : utilux-ssh link $name <host>"
+    fi
     echo "Public key content"
     echo ""
-    cat "$public_key_path"
+    cat "$private_key_path.pub"
     echo ""
+}
+
+link_ssh_key() {
+    name="$1"
+    shift
+    if [ $# -eq 0 ]; then
+        echo "Error: You must specify at least one host."
+        help
+        exit 1
+    fi
+    require_valid_hosts "$@"
+    # A host given again replaces its previous line, the other hosts of the key are kept
+    write_key_config "$name" $(targets_without "$name" "$@") "$@"
+    echo "✅ $name is used for $(hosts_of "$name")"
+}
+
+unlink_ssh_key() {
+    name="$1"
+    shift
+    config_path=$(key_config_path "$name")
+    if [ ! -f "$config_path" ]; then
+        echo "$name is not linked to any host"
+        return
+    fi
+
+    kept=$(targets_without "$name" "$@")
+    if [ $# -eq 0 ] || [ -z "$kept" ]; then
+        rm "$config_path"
+        echo "✅ $name is no longer linked to any host"
+        return
+    fi
+    write_key_config "$name" $kept
+    echo "✅ $name is used for $(hosts_of "$name")"
 }
 
 list_ssh_keys() {
     echo "List of ssh keys:"
-    ls -1 ~/.ssh/* | grep -E "\.pub$"  | while read line ; do 
-        echo "- $(basename "$line" .pub)"
+    set +f
+    public_keys=$(ls -1 "$SSH_DIR"/*.pub 2>/dev/null)
+    set -f
+    for public_key_path in $public_keys; do
+        [ -f "$public_key_path" ] || continue
+        name=$(basename "$public_key_path" .pub)
+        hosts=$(hosts_of "$name")
+        echo "- $name${hosts:+ → $hosts}"
     done
 }
 
-
 delete_ssh_keys() {
     name="$1"
-    public_key_path="$HOME/.ssh/$name.pub"
-    private_key_path="$HOME/.ssh/$name"
-
-    if [ ! -f "$public_key_path" ]
-    then
-        echo "No key named $name exists"
-        exit 1
-    fi
-
-    echo "Deleting ssh key"
-    rm "$public_key_path"
-    rm "$private_key_path"
-
+    echo "Deleting ssh key $name"
+    rm -f "$SSH_DIR/$name.pub" "$SSH_DIR/$name" "$(key_config_path "$name")"
 }
 
 help() {
     echo ""
-    echo "utilux-ssh - SSH Key utilities"
+    echo "utilux-ssh - SSH Key utilities, one key per service"
     echo ""
-    echo "a|add {name}     Add a new ssh key with a specified name"
-    echo "d|delete {name}  Delete a specific ssh key"
-    echo "l|list           List created ssh keys"
-    echo "h|help           Show this help message"
+    echo "a|add [-p] {name} [host...]  Generate a key, and use it for the given hosts (host or user@host)"
+    echo "                             -p protects it with a passphrase, asked once per session by the agent"
+    echo "                             Without one, it also works where no agent runs (utilux-mount-ssh)"
+    echo "link {name} {host...}        Also use a key for the given hosts"
+    echo "unlink {name} [host...]      Stop using a key for the given hosts, or for every host"
+    echo "s|show {name}                Print a public key, to paste in a service"
+    echo "d|delete {name}              Delete a key and its hosts"
+    echo "l|list                       List keys and the hosts they are used for"
+    echo "h|help                       Show this help message"
+    echo ""
+    echo "Hosts are written in ~/.ssh/config.d/{name}.conf, included by ~/.ssh/config"
 }
 
 
-
 action="$1"
+[ $# -gt 0 ] && shift
 case "$action" in
     a|add)
-        if [ -z "$2" ]; then
-            echo "Error: You must specify a key name."
-            help
-            exit 1
+        WITH_PASSPHRASE=""
+        if [ "$1" = "-p" ] || [ "$1" = "--passphrase" ]; then
+            WITH_PASSPHRASE=1
+            shift
         fi
-        if ! is_valid_key_name "$2"; then
-            echo "Error: Invalid key name. Only alphanumeric characters, dashes, and underscores are allowed."
-            exit 1
-        fi
-        add_new_ssh_key "$2"
+        require_key_name "$1"
+        add_new_ssh_key "$@"
         ;;
-    h|help)
-        help
+    link)
+        require_existing_key "$1"
+        link_ssh_key "$@"
+        ;;
+    unlink)
+        require_key_name "$1"
+        unlink_ssh_key "$@"
+        ;;
+    s|show)
+        require_existing_key "$1"
+        cat "$SSH_DIR/$1.pub"
+        ;;
+    d|delete)
+        require_existing_key "$1"
+        delete_ssh_keys "$1"
         ;;
     l|list)
         list_ssh_keys
         ;;
-    d|delete)
-        if [ -z "$2" ]; then
-            echo "Error: You must specify a key name."
-            help
-            exit 1
-        fi
-        if ! is_valid_key_name "$2"; then
-            echo "Error: Invalid key name. Only alphanumeric characters, dashes, and underscores are allowed."
-            exit 1
-        fi
-        delete_ssh_keys "$2"
+    ""|h|help)
+        help
         ;;
     *)
-        echo "Option inconnue : $action"
+        echo "Unknown option: $action"
         help
         exit 1
         ;;

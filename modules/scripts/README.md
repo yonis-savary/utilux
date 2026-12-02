@@ -2,6 +2,24 @@
 
 Notes on the utilux scripts that need more than their `--help`.
 
+## SSH keys
+
+`utilux-ssh` keeps one key per service : `~/.ssh/<name>`, an ed25519 key without passphrase unless `add -p`, used
+for the hosts it is linked to.
+
+```bash
+utilux-ssh add github git@github.com     # generate ~/.ssh/github, use it for github.com as git
+utilux-ssh link work git@gitlab.example.com deploy@server.example.com
+utilux-ssh show github                   # the public key, to paste in the service
+utilux-ssh list                          # every key and its hosts
+utilux-ssh unlink work server.example.com
+```
+
+Each key writes its hosts in `~/.ssh/config.d/<name>.conf` (`IdentityFile`, `IdentitiesOnly yes`, `AddKeysToAgent yes`),
+and `~/.ssh/config` gets `Include config.d/*.conf` on its first line, the rest of it is left as is. ssh then offers
+the right key to each host by itself : no `ssh-add`, no agent to start for a key without passphrase. A key with a
+passphrase is added to the agent on its first use, then asked no more until the session ends.
+
 ## Mount a remote SSH directory
 
 `utilux-mount-ssh` is a wizard that mounts a remote directory through `sshfs`, permanently, via `/etc/fstab`.
@@ -13,7 +31,8 @@ utilux-mount-ssh
 
 It asks for the remote user and host, then:
 1. Adds `user_allow_other` to `/etc/fuse.conf` if missing, so services (docker, php...) can use the mount
-2. Reuses `~/.ssh/<host>` or creates a key with `utilux-ssh`, and copies it to the server with `ssh-copy-id`
+2. Reuses `~/.ssh/<host>` or creates a key with `utilux-ssh`, copies it to the server with `ssh-copy-id`, and links it
+   to `user@host` (`utilux-ssh link`) so that `ssh` and `scp` use it too
 3. Checks the remote directory exists (default `/home/<user>`) and the local mount point (default `/mnt/<host>`)
    exists and is not already in `/etc/fstab`
 4. Backs up `/etc/fstab` in `~/.local/share/utilux/fstab-backups/<date>/`, then appends an automounted `fuse.sshfs`

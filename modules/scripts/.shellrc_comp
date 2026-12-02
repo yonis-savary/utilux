@@ -21,10 +21,14 @@ _utilux_ssh_autocomplete() {
 
     case $COMP_CWORD in
         1)
-            opts="add help list delete"
+            opts="add link unlink show delete list help"
+            ;;
+        2)
+            [ "${COMP_WORDS[1]}" = "add" ] && return
+            opts=$(ls -1 ~/.ssh/*.pub 2>/dev/null | sed -e 's/\.pub$//' -e 's/.*\///')
             ;;
         *)
-            opts=$(ls -1 ~/.ssh/* | grep -E "\.pub$" | sed 's/.pub//g' | sed -e 's/.*\///g')
+            return
             ;;
     esac
 

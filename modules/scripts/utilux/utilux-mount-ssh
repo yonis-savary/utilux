@@ -82,6 +82,9 @@ if ! ssh-copy-id -i "$public_ssh_key_path" "$connect_url"; then
     exit 1
 fi
 
+# ssh and scp to this server use the key too, without ssh-add
+utilux-ssh link "$(basename "$ssh_key_path")" "$connect_url"
+
 
 
 target_path=""
