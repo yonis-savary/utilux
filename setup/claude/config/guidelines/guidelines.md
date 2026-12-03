@@ -81,3 +81,35 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
   one, and never work directly on a protected branch.
 - One concern per commit. Write the message about *why*, not a restatement of the diff.
 - Interactive git flags (`-i`) don't work here; don't reach for them.
+
+### Commit messages: Conventional Commits
+
+Every commit message follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+(MUST, SHOULD, MAY as in RFC 2119):
+
+```
+<type>[(scope)][!]: <description>
+
+[body]
+
+[footers]
+```
+
+- The header MUST be a type, an OPTIONAL scope, an OPTIONAL `!`, then a REQUIRED `: ` and
+  the description: a short summary of the change, e.g. `fix: array parsing issue when
+  multiple spaces were contained in string`.
+- `feat` MUST be used when the commit adds a feature; `fix` MUST be used when it fixes a
+  bug. Other types MAY be used (`docs`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`,
+  `style`…).
+- A scope MAY follow the type: a noun naming a section of the codebase, in parentheses,
+  e.g. `fix(parser):`.
+- A body MAY follow, one blank line after the description: free-form, any number of
+  paragraphs. This is where the *why* goes.
+- Footers MAY follow, one blank line after the body. Each is a token, then `: ` or ` #`,
+  then a value (git trailer convention). Tokens use `-` instead of spaces (`Acked-by`,
+  `Co-Authored-By`, `Refs`), except `BREAKING CHANGE`. A value MAY span several lines; it
+  ends at the next valid token/separator pair.
+- A breaking change MUST be flagged, either by `!` right before the `:` in the header (the
+  description then describes the break, and the footer MAY be omitted) or by a footer
+  `BREAKING CHANGE: <description>`. `BREAKING-CHANGE` is a synonym.
+- Nothing is case-sensitive except `BREAKING CHANGE`, which MUST be uppercase.
