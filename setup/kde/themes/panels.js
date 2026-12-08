@@ -39,7 +39,7 @@ var layout = {
                         },
                         "/General": {
                             "groupingStrategy": "0",
-                            "launchers": "applications:slack.desktop,applications:code.desktop,applications:resound.desktop",
+                            "launchers": "applications:slack.desktop,applications:com.microsoft.VSCode.desktop,applications:chrome-dgeamngojanepclobfocibdhooadljbj-Default.desktop",
                             "middleClickAction": "Close"
                         }
                     },
@@ -82,7 +82,7 @@ var layout = {
                     "wallpaperplugin": "org.kde.image"
                 }
             },
-            "height": 2,
+            "height": 2.4444444444444446,
             "hiding": "normal",
             "location": "top",
             "maximumLength": 106.66666666666667,

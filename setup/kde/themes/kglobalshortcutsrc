@@ -1,0 +1,19 @@
+[plasmashell]
+next activity=Meta+A,none,Walk through activities
+previous activity=Meta+Shift+A,none,Walk through activities (Reverse)
+
+[services][firefox_firefox.desktop]
+new-window=Ctrl+Alt+F
+
+[services][net.local.wezterm.desktop]
+_launch=Ctrl+Alt+C
+
+[services][org.kde.konsole.desktop]
+_launch=none
+
+[services][org.kde.spectacle.desktop]
+CurrentMonitorScreenShot=
+OpenWithoutScreenshot=
+
+[services][org.wezfurlong.wezterm.desktop]
+_launch=Ctrl+Alt+T

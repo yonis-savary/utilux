@@ -16,6 +16,10 @@ mkdir -p "$BACKUP_PATH"
     qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.dumpCurrentLayoutJS
 } > "$BACKUP_PATH/layout.js"
 cp "$HOME/.config/konsolerc" "$BACKUP_PATH/" 2>/dev/null
+cp "$HOME/.config/kglobalshortcutsrc" "$BACKUP_PATH/" 2>/dev/null
+for file in "$KDE_TEMPLATE_PATH"/themes/applications/*.desktop; do
+    cp "$HOME/.local/share/applications/$(basename "$file")" "$BACKUP_PATH/" 2>/dev/null
+done
 for file in "$KDE_TEMPLATE_PATH"/themes/konsole/*; do
     cp "$KONSOLE_DATA_PATH/$(basename "$file")" "$BACKUP_PATH/" 2>/dev/null
 done
@@ -28,3 +32,33 @@ mkdir -p "$KONSOLE_DATA_PATH"
 cp "$KDE_TEMPLATE_PATH"/themes/konsole/* "$KONSOLE_DATA_PATH/"
 kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Utilux.profile"
 echo " - [APPLIED] Konsole profile (default: Utilux)"
+
+mkdir -p "$HOME/.local/share/applications"
+for file in "$KDE_TEMPLATE_PATH"/themes/applications/*.desktop; do
+    [ -f "$file" ] || continue
+    cp "$file" "$HOME/.local/share/applications/"
+    echo " - [APPLIED] Shortcut command '$(basename "$file")'"
+done
+# A global shortcut only finds its command once KDE's application cache lists the .desktop file.
+kbuildsycoca6 >/dev/null 2>&1
+
+while IFS= read -r line; do
+    case "$line" in
+        "") ;;
+        \[*)
+            set --
+            groups=$(printf '%s\n' "$line" | sed 's/^\[//; s/\]$//; s/\]\[/\n/g')
+            while IFS= read -r group; do
+                set -- "$@" --group "$group"
+            done <<GROUPS
+$groups
+GROUPS
+            ;;
+        *)
+            # kwriteconfig6 escapes a backslash, so the "\t" separating two shortcuts must be passed as a real tab.
+            value=$(printf '%s' "${line#*=}" | sed 's/\\t/\t/g')
+            kwriteconfig6 --file kglobalshortcutsrc "$@" --key "${line%%=*}" "$value"
+            ;;
+    esac
+done < "$KDE_TEMPLATE_PATH/themes/kglobalshortcutsrc"
+echo " - [APPLIED] Custom global shortcuts (log out and back in to use them)"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Exec=wezterm start -- bash -lic claude
+Name=Claude (Via Wezterm)
+NoDisplay=true
+StartupNotify=false
+Type=Application
+X-KDE-GlobalAccel-CommandShortcut=true
