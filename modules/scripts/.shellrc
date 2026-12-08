@@ -36,6 +36,12 @@ gxcd() {
     cd "$repo_path"
 }
 
+gxclaude() {
+    local repo_path
+    repo_path=$(_utilux_gxt_find "$1") || return 1
+    cd "$repo_path" && claude
+}
+
 gxopen() {
     local repo_path
     repo_path=$(_utilux_gxt_find "$1") || return 1
