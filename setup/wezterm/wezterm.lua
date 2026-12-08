@@ -12,7 +12,7 @@ config.initial_rows = 28
 
 -- or, changing the font size and color scheme.
 config.font_size = 12
-config.color_scheme = 'OneHalfDark'
+config.color_scheme = 'Mathias'
 config.font = wezterm.font('JetBrains Mono')
 config.window_background_opacity = 0.8
 config.wayland_window_background_blur = true
