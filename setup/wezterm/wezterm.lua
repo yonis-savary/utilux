@@ -26,6 +26,17 @@ config.keys = {
   { key = 'Backspace', mods = 'CTRL', action = act.SendString '\x17' },
   { key = 't', mods = 'CTRL', action = act.SpawnTab 'CurrentPaneDomain' },
   { key = 'w', mods = 'CTRL', action = act.CloseCurrentTab { confirm = true } },
+  {
+    key = 'F2',
+    action = act.PromptInputLine {
+      description = 'Nouveau nom de l\'onglet',
+      action = wezterm.action_callback(function(window, _, line)
+        if line then
+          window:active_tab():set_title(line)
+        end
+      end),
+    },
+  },
 }
 
 -- Finally, return the configuration to wezterm:
