@@ -1,0 +1,238 @@
+#!/bin/sh
+
+# The main clone runs the shared local stack: worktrees borrow it one at a time.
+# The lock is a directory, since mkdir is atomic: two agents can never both create it.
+
+ORPHAN_AFTER_SECONDS=7200
+
+fail() {
+    echo "Error: $*" >&2
+    exit 1
+}
+
+require_git_repository() {
+    git rev-parse --git-dir > /dev/null 2>&1 || fail "$(pwd) is not inside a git repository"
+}
+
+common_dir() {
+    realpath "$(git rev-parse --git-common-dir)"
+}
+
+main_clone() {
+    dirname "$(common_dir)"
+}
+
+current_worktree() {
+    realpath "$(git rev-parse --show-toplevel)"
+}
+
+lock_dir() {
+    echo "$(common_dir)/stack-lock"
+}
+
+lock_file() {
+    echo "$(lock_dir)/holder"
+}
+
+lock_is_held() {
+    [ -d "$(lock_dir)" ]
+}
+
+holder_field() {
+    sed -n "s/^$1=//p" "$(lock_file)" 2>/dev/null
+}
+
+lock_age_seconds() {
+    since=$(holder_field since)
+    [ -n "$since" ] || since=$(stat -c %Y "$(lock_dir)")
+    echo $(( $(date +%s) - since ))
+}
+
+lock_is_orphan() {
+    [ "$(lock_age_seconds)" -ge "$ORPHAN_AFTER_SECONDS" ]
+}
+
+held_by_current_worktree() {
+    lock_is_held && [ "$(holder_field worktree)" = "$(current_worktree)" ]
+}
+
+require_linked_worktree() {
+    [ "$(current_worktree)" != "$(main_clone)" ] || fail "run gxlock from your worktree, not from the main clone $(main_clone)"
+}
+
+require_lock_holder() {
+    held_by_current_worktree || fail "$(current_worktree) does not hold the lock, run gxlock acquire first"
+}
+
+main_clone_changes() {
+    git -C "$(main_clone)" status --porcelain --untracked-files=all
+}
+
+require_clean() {
+    changes=$(git -C "$1" status --porcelain --untracked-files=all)
+    [ -z "$changes" ] || fail "$1 has uncommitted changes, $2:
+$changes"
+}
+
+write_holder() {
+    {
+        echo "worktree=$(current_worktree)"
+        echo "branch=$(git rev-parse --abbrev-ref HEAD)"
+        echo "since=$(date +%s)"
+    } > "$(lock_file)"
+}
+
+print_holder() {
+    age=$(lock_age_seconds)
+    echo "Held by   : $(holder_field worktree)"
+    echo "Branch    : $(holder_field branch)"
+    echo "Last use  : $(( age / 60 )) min ago"
+    lock_is_orphan && echo "State     : orphan (unused for more than $(( ORPHAN_AFTER_SECONDS / 3600 ))h), gxlock release --force frees it"
+    return 0
+}
+
+status() {
+    echo "Main clone: $(main_clone) ($(git -C "$(main_clone)" rev-parse --short HEAD))"
+    if ! lock_is_held; then
+        echo "Lock      : free"
+        return 0
+    fi
+    print_holder
+}
+
+acquire() {
+    require_linked_worktree
+    if held_by_current_worktree; then
+        write_holder
+        echo "Lock refreshed for $(current_worktree)"
+        return 0
+    fi
+    if ! mkdir "$(lock_dir)" 2> /dev/null; then
+        echo "The stack is busy" >&2
+        print_holder >&2
+        exit 1
+    fi
+    write_holder
+    echo "Lock acquired for $(current_worktree)"
+}
+
+switch_main_clone() {
+    require_linked_worktree
+    require_lock_holder
+    require_clean "$(current_worktree)" "commit them first: the main clone only receives commits"
+    require_clean "$(main_clone)" "run gxlock bring to move them into your worktree, or ask the user"
+
+    commit=$(git rev-parse HEAD)
+    git -C "$(main_clone)" switch --quiet --detach "$commit" || fail "could not switch $(main_clone) to $commit"
+    write_holder
+    echo "$(main_clone) now runs $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD))"
+}
+
+bring_changes_back() {
+    require_linked_worktree
+    require_lock_holder
+
+    main=$(main_clone)
+    worktree=$(current_worktree)
+    changed=$(git -C "$main" ls-files --modified --others --exclude-standard | sort -u)
+    deleted=$(git -C "$main" ls-files --deleted)
+
+    if [ -z "$changed" ] && [ -z "$deleted" ]; then
+        echo "Nothing to bring back, $main is clean"
+        return 0
+    fi
+
+    echo "$deleted" | while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        rm -f "$worktree/$file"
+        echo "  - $file"
+    done
+    echo "$changed" | while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        [ -f "$main/$file" ] || continue
+        mkdir -p "$(dirname "$worktree/$file")"
+        cp -p "$main/$file" "$worktree/$file"
+        echo "  + $file"
+    done
+
+    git -C "$main" checkout --quiet -- .
+    git -C "$main" clean --quiet -fd
+    write_holder
+    echo "Changes moved into $worktree, $main is clean again: review and commit them"
+}
+
+release() {
+    if [ "$1" = "--force" ]; then
+        force_release
+        return
+    fi
+    require_linked_worktree
+    lock_is_held || fail "the lock is not held"
+    require_lock_holder
+    require_clean "$(main_clone)" "run gxlock bring to move them into your worktree first"
+    rm -rf "$(lock_dir)"
+    echo "Lock released"
+}
+
+force_release() {
+    lock_is_held || fail "the lock is not held"
+    lock_is_orphan || fail "the lock was used $(( $(lock_age_seconds) / 60 )) min ago, it only counts as orphan after $(( ORPHAN_AFTER_SECONDS / 3600 ))h"
+    print_holder
+    rm -rf "$(lock_dir)"
+    echo "Orphan lock removed"
+
+    changes=$(main_clone_changes)
+    [ -z "$changes" ] && return 0
+    echo "The main clone still holds changes left by that worktree, the next gxlock switch will refuse to run until they are handled:"
+    echo "$changes"
+}
+
+help() {
+    echo ""
+    echo "gxlock - Borrow the main clone, and the stack it runs, from a worktree"
+    echo ""
+    echo "s|status            Show who holds the lock and what the main clone runs"
+    echo "a|acquire           Take the lock for the current worktree, or refresh it; fails while another holds it"
+    echo "sw|switch           Check out the current worktree's HEAD in the main clone (detached)"
+    echo "b|bring             Move the main clone's uncommitted changes (a build...) into the worktree"
+    echo "r|release           Free the lock; the main clone must be clean"
+    echo "r|release --force   Free a lock left unused for more than $(( ORPHAN_AFTER_SECONDS / 3600 ))h, whoever holds it"
+    echo "h|help              Show this help message"
+    echo ""
+    echo "Every command but status and help runs from a linked worktree. Each use refreshes the lock."
+    echo "The lock lives in <git-common-dir>/stack-lock, shared by every worktree of the repository."
+}
+
+
+action="$1"
+[ $# -gt 0 ] && shift
+case "$action" in
+    ""|h|help)
+        help
+        exit 0
+        ;;
+esac
+
+require_git_repository
+case "$action" in
+    s|status)
+        status
+        ;;
+    a|acquire)
+        acquire
+        ;;
+    sw|switch)
+        switch_main_clone
+        ;;
+    b|bring)
+        bring_changes_back
+        ;;
+    r|release)
+        release "$@"
+        ;;
+    *)
+        echo "Unknown option: $action"
+        help
+        exit 1
+        ;;
+esac

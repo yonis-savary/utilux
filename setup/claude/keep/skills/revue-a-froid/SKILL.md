@@ -2,7 +2,7 @@
 name: revue-a-froid
 description: >-
   Lance une revue de code à froid de la branche courante dans un sous-agent neuf,
-  sans le contexte de la conversation, en effort max. Il cherche les bugs, les
+  sans le contexte de la conversation, en effort xhigh. Il cherche les bugs, les
   problèmes de performance, les rabbit-holes et les états applicatifs bloquants ou
   incohérents. Le sous-agent ne reçoit que la cible (le diff de la branche) et les
   axes de revue ; chaque constat est reproduit (test, commande, mutation
@@ -19,7 +19,7 @@ Celui qui a construit la branche la relit avec ses propres hypothèses, et ne vo
 donc pas ce qu'elles cachent. La revue à froid confie la lecture à un sous-agent
 qui découvre la branche comme un relecteur extérieur : il n'a que le code.
 
-Ce skill n'est lancé que sur demande explicite. En effort max, une revue coûte cher.
+Ce skill n'est lancé que sur demande explicite. En effort xhigh, une revue coûte cher.
 
 ## 1. Fixer la cible
 
@@ -39,7 +39,7 @@ Annoncer la base retenue et le nombre de commits, puis lancer.
 
 - Outil `Agent`, `subagent_type: general-purpose`. **Jamais `fork`** : un fork hérite
   de toute la conversation, ce qui annule l'intérêt de la revue.
-- `effort: max` par défaut, `xhigh` si l'utilisateur demande une revue plus légère.
+- `effort: xhigh` par défaut, et jamais `max` : une revue en `max` dépasse 25 minutes. `high` si l'utilisateur demande une revue plus légère.
   L'appel de ce skill vaut demande explicite du niveau d'effort.
 - **Le brief ne contient que la cible, les axes, les contraintes et le format de
   rendu.** Ni les conclusions de la session, ni les hypothèses, ni les retours de

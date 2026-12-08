@@ -6,6 +6,10 @@
 
 @~/.claude/guidelines/style.md
 
+# Parallel tickets
+
+@~/.claude/guidelines/worktrees.md
+
 # Tower
 
 @~/.claude/guidelines/tower.md

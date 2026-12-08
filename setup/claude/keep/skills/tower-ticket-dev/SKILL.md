@@ -46,16 +46,18 @@ Et `search_repository_pull_requests` avec `branch`. Une branche locale ou distan
 ## 4. Ouvrir le worktree
 
 ```bash
-git worktree add .claude/worktrees/<clé> -b <branche> origin/<base>
+git worktree add ../<dépôt>.worktrees/<clé> -b <branche> origin/<base>
 ```
 
-Puis y basculer avec `EnterWorktree` (`path`). Tout le travail se fait dedans : le clone principal et sa branche courante ne sont pas touchés.
+Le worktree va **à côté** du clone principal, jamais dedans : la stack locale tourne sur le clone principal, et un worktree à l'intérieur y serait vu à chaque modification. Puis y basculer avec `EnterWorktree` (`path`). Tout le travail se fait dedans : on ne modifie jamais un fichier du clone principal.
 
 ## 5. Développer
 
 Explorer le code concerné, puis implémenter la solution que tu recommandes, en suivant le `CLAUDE.md` du projet et les guidelines de l'utilisateur. Une ambiguïté du ticket se tranche par l'option la plus simple qui satisfait les critères d'acceptation, et se note.
 
 Écrire les tests que le projet attend, puis lancer tests et lint indiqués par le `CLAUDE.md` sur ce qui a changé. S'ils échouent à cause des changements, corriger. Si tu n'y arrives pas, s'arrêter avant le push et expliquer ce qui bloque.
+
+Tout ce qui s'exécute sur la stack (tests, builds, commandes dans les conteneurs) passe par le clone principal, emprunté avec `gxlock` selon les guidelines *Parallel tickets* : commit WIP, `gxlock acquire` (attente en arrière-plan si la stack est occupée), `gxlock switch`, exécution, `gxlock bring` après un build, `gxlock release` dès que plus rien ne tourne. Un verrou orphelin ne se force **jamais** ici : l'utilisateur est absent. S'arrêter et le signaler s'il bloque.
 
 ## 6. Commiter et pousser
 
@@ -79,6 +81,7 @@ Ne jamais sortir la PR du brouillon, ni changer le statut du ticket dans Jira : 
 - ce qui a été fait, fichier par fichier ;
 - les choix faits sans validation ;
 - le résultat des tests ;
+- l'état du verrou de la stack (`gxlock status`), qui doit être libéré ;
 - le lien de la PR en brouillon.
 
 Ne pas conclure que le ticket est terminé : c'est l'utilisateur qui en juge.
