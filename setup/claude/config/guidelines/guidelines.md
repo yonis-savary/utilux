@@ -77,9 +77,11 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
 
 ## Git
 
-- Never commit or push unless I ask. Never create a branch without being asked which
-  one, and never work directly on a protected branch.
-- One concern per commit. Write the message about *why*, not a restatement of the diff.
+- Never commit or push unless I ask.
+- Create a branch when the task needs one, named after the project's conventions. Work
+  directly on a protected branch only when I ask for it.
+- One concern per commit. If the change is hard to summarize in one header, it is probably
+  several commits.
 - Interactive git flags (`-i`) don't work here; don't reach for them.
 
 ### Commit messages: Conventional Commits
@@ -96,8 +98,8 @@ Every commit message follows [Conventional Commits 1.0.0](https://www.convention
 ```
 
 - The header MUST be a type, an OPTIONAL scope, an OPTIONAL `!`, then a REQUIRED `: ` and
-  the description: a short summary of the change, e.g. `fix: array parsing issue when
-  multiple spaces were contained in string`.
+  the description: a short summary of the change, e.g. `fix: split arrays on runs of
+  several spaces`.
 - `feat` MUST be used when the commit adds a feature; `fix` MUST be used when it fixes a
   bug. Other types MAY be used (`docs`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`,
   `style`…).
@@ -113,3 +115,26 @@ Every commit message follows [Conventional Commits 1.0.0](https://www.convention
   description then describes the break, and the footer MAY be omitted) or by a footer
   `BREAKING CHANGE: <description>`. `BREAKING-CHANGE` is a synonym.
 - Nothing is case-sensitive except `BREAKING CHANGE`, which MUST be uppercase.
+
+### Writing the message
+
+On top of the format, the message follows [How to Write a Git Commit
+Message](https://cbea.ms/git-commit/):
+
+- **Header length:** aim for 50 characters, 72 at most. Tools such as GitHub truncate
+  beyond that, and a header that won't fit is a sign the commit does too much.
+- **Imperative mood in the description:** it must complete the sentence *"If applied, this
+  commit will …"*: `fix: reject empty invoice numbers`, not `fix: rejected empty invoice
+  numbers` nor `fix: empty invoice numbers`. Git writes its own messages that way
+  (`Merge branch …`, `Revert …`). The body is free of this rule.
+- **Lowercase description, no trailing period.** The type already opens the header, so the
+  description starts lowercase, as in the Conventional Commits examples.
+- **Blank line between header and body**, always: `git log --oneline`, `shortlog`,
+  `format-patch` and rebase treat everything before it as the title.
+- **Wrap the body at 72 columns.** Git never wraps; 72 leaves room for its indentation
+  under 80. Separate paragraphs with blank lines; hyphen bullets are fine.
+- **The body explains what and why, not how.** The diff shows how. Say what was wrong
+  before, what is true now, why this solution over the alternatives, and any side effect
+  a reader would not expect. A one-line commit needs no body.
+- **Ticket references go in the footers** (`Refs: SCRUM-123`), never in the header.
+- A message with a body is written through a heredoc or a file, not a chain of `-m`.
