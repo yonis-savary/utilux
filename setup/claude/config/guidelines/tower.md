@@ -1,7 +1,7 @@
 # Tower
 
-- Interact with tickets and pull requests through the Tower MCP connector, unless I name
-  another tool for the task.
+- For tickets and pull requests, go through the Tower MCP connector by default, unless I
+  name another tool or the task already uses one.
 
 ## Pull request comments
 

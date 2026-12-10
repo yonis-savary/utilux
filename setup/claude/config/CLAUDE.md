@@ -13,5 +13,3 @@
 # Tower
 
 @~/.claude/guidelines/tower.md
-
-@~/.claude/tower_guidelines.md
