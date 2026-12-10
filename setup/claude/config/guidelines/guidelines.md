@@ -29,13 +29,13 @@ add stack-specific rules and take precedence where they conflict.
 
 ## Design principles
 
-- **Fail fast** — validate inputs early, return or throw as soon as something is wrong.
 - **Separation of concerns** — business logic, presentation, data access and utilities
   each live in their own layer.
 - **Consistency over cleverness, modern over legacy** — follow the project's conventions
   (naming, structure, tooling) rather than inventing your own, but always write with the
   most modern approach the project already offers: its services, facades, framework
-  features. Never write new legacy code to match old code around it.
+  features. Reach for what the project and its framework provide before implementing
+  anything yourself. Never write new legacy code to match old code around it.
   - A legacy approach is adopted only for a **technical constraint**: if the legacy code
     you fix or extend cannot reach a facade or a service, write with what is at hand.
   - If it can, use the modern paradigm, even in the middle of a legacy file.
@@ -65,12 +65,12 @@ If a comment does neither, it does not get written. When unsure, don't write it.
   (e.g. generic or array shapes) that static analysis needs — and only that tag.
 - **Technical debt:** `TODO` / `FIXME` / `HACK` **with context** — a name or ticket
   number — so it is actionable. This is the only place a ticket reference belongs.
-- **Never:** restate or paraphrase code; describe a class or method; tag a comment with
+- **Never:** restate or paraphrase code; tag a comment with
   the ticket or PR that introduced it; leave commented-out code; add section markers,
   banners or divider lines; narrate a refactor ("simplified from previous version" is a
   commit message).
-- **One line (One short sentence at most).** A justified comment is short and sits right next to the
-  line it constrains. Keep it in sync — an outdated comment is worse than none.
+- **One short sentence**, right next to the line it constrains. Keep it in sync — an
+  outdated comment is worse than none.
 - **Before handing over a diff, reread every comment you added** and delete each one
   that is not a technical constraint or a business rule.
 
@@ -87,8 +87,7 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
   commits and pushes at the agent's discretion); `/git-auto-stop` restores it.
 - Create a branch when the task needs one, named after the project's conventions. Work
   directly on a protected branch only when I ask for it.
-- One concern per commit. If the change is hard to summarize in one header, it is probably
-  several commits.
+- One concern per commit.
 - Force-push, or rewrite a commit that was already pushed, only when I ask for it.
 - Never commit a secret (`.env`, credentials, token, key), even when asked. If there is
   truly no other way, I commit it by hand, as a conscious choice: leave the file out of
@@ -100,11 +99,9 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
 **The project's own convention wins.** Before the first commit in a repository, read its
 recent history (`git log --format=%s -20`) and any contributing guide. If the project has
 an established format, e.g. `<ticket> <type>: <description>`, follow it exactly, and apply
-the rules below only where it says nothing. Conventional Commits is the default for
-projects with no convention of their own.
+the rules below only where it says nothing.
 
-By default, a commit message follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
-(MUST, SHOULD, MAY as in RFC 2119):
+By default, a commit message follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
 
 ```
 <type>[(scope)][!]: <description>
@@ -114,24 +111,11 @@ By default, a commit message follows [Conventional Commits 1.0.0](https://www.co
 [footers]
 ```
 
-- The header MUST be a type, an OPTIONAL scope, an OPTIONAL `!`, then a REQUIRED `: ` and
-  the description: a short summary of the change, e.g. `fix: split arrays on runs of
-  several spaces`.
-- `feat` MUST be used when the commit adds a feature; `fix` MUST be used when it fixes a
-  bug. Other types MAY be used (`docs`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`,
-  `style`…).
-- A scope MAY follow the type: a noun naming a section of the codebase, in parentheses,
+- `feat` for a feature, `fix` for a bug fix; otherwise `docs`, `refactor`, `test`, `chore`,
+  `build`, `ci`, `perf`, `style`… The scope is a noun naming a section of the codebase,
   e.g. `fix(parser):`.
-- A body MAY follow, one blank line after the description: free-form, any number of
-  paragraphs. This is where the *why* goes.
-- Footers MAY follow, one blank line after the body. Each is a token, then `: ` or ` #`,
-  then a value (git trailer convention). Tokens use `-` instead of spaces (`Acked-by`,
-  `Co-Authored-By`, `Refs`), except `BREAKING CHANGE`. A value MAY span several lines; it
-  ends at the next valid token/separator pair.
-- A breaking change MUST be flagged, either by `!` right before the `:` in the header (the
-  description then describes the break, and the footer MAY be omitted) or by a footer
-  `BREAKING CHANGE: <description>`. `BREAKING-CHANGE` is a synonym.
-- Nothing is case-sensitive except `BREAKING CHANGE`, which MUST be uppercase.
+- Footers follow the git trailer convention (`Refs: SCRUM-123`, `Co-Authored-By: …`).
+- A breaking change is flagged by `!` before the `:`, or by a `BREAKING CHANGE: …` footer.
 
 ### Writing the message
 

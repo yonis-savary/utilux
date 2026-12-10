@@ -4,8 +4,6 @@ How I structure code, at the level of architecture, class design, control flow a
 patterns. Language-agnostic. Derived from reading my own framework code; the patterns below
 are the recurring vocabulary, not a description of any particular API.
 
-**Always make use of availables tools/framework-features before implementing**
-
 Companion to `guidelines.md`: that file says *what* to deliver, this one says *what shape*
 the result should have. A project with an established structure of its own wins.
 
@@ -69,6 +67,7 @@ Sizing and shaping:
   return the *called* type, not the declaring one, so subclasses stay usable without casts.
 - **Static means class-level or stateless**: alternate constructors, and the class-level
   declarations a subclass must answer. Anything holding state is an instance.
+- **Open to extension by default.** Close a class only when there is a reason.
 
 ## Design patterns in use
 
@@ -126,8 +125,6 @@ The recurring set. Reach for these before inventing something.
 - **Declare the expected shape, don't check it procedurally.** Input contracts are composed
   declaratively and validated in one call. Scattered presence/format checks in handlers are
   the smell this exists to remove.
-- **Validate once, then trust.** Inside the boundary, internal calls are assumed correct;
-  no defensive re-validation, no fallbacks for states that cannot occur.
 
 ## Control flow
 
@@ -187,17 +184,3 @@ consumer never changes the descriptor's own shape.
 - Plural names mean collections; two names beat one name plus a "multiple" flag.
 - Interfaces are named for the role they confer, mixins for the capability they add.
 - Names are prose. Length is cheap, re-reading is not.
-
-## Comments
-
-None, except for a technical implementation constraint or a business rule that imposes a
-constraint — the full rule lives in `guidelines.md`. There is no per-file quota and no
-docblock on classes or methods: most files carry zero comments.
-
-## Deliberately absent
-
-Knowing what I *don't* do is half the style: no wiring configuration files and no wiring
-annotations (discovery and reflection cover it); no accessor boilerplate on value objects;
-no interface without a second implementation in sight; no exception used for expected
-control flow; no class closed to extension unless there is a reason; no output built by
-string concatenation where an intermediate representation would do.
