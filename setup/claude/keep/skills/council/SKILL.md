@@ -1,69 +1,69 @@
 ---
 name: council
 description: >-
-  Conseil de trois sous-agents pour une décision structurante (nouvelle feature,
-  évolution d'architecture, choix de techno), inspiré de yogirk/agent-council. Le
-  Chercheur cherche si la décision a déjà été prise ailleurs dans le projet et le
-  Standard établit la pratique de l'industrie, en parallèle ; le Pessimiste attaque
-  ensuite chaque solution qu'ils ont trouvée. Résultat : un top 3 des solutions, de la
-  plus sûre à la moins sûre, chacune en 2-3 phrases avec son argument le plus fort.
-  Lecture seule : rien n'est modifié. Argument : la décision à prendre
-  (`/council faut-il passer les exports en jobs asynchrones ?`). Pas pour un hotfix.
+  Council of three subagents for a structuring decision (new feature, architecture
+  change, technology choice), inspired by yogirk/agent-council. The Researcher looks
+  for whether the decision was already made elsewhere in the project and the Standard
+  establishes industry practice, in parallel; the Pessimist then attacks every
+  solution they found. Result: a top 3 of solutions, from the safest to the least
+  safe, each in 2-3 sentences with its strongest argument. Read-only: nothing is
+  modified. Argument: the decision to make
+  (`/council faut-il passer les exports en jobs asynchrones ?`). Not for a hotfix.
 disable-model-invocation: true
 ---
 
-Ce skill **ne modifie rien** : ni fichier, ni git, ni donnée. Il produit une recommandation, la décision revient à l'utilisateur.
+This skill **modifies nothing**: no file, no git, no data. It produces a recommendation; the decision belongs to the user.
 
-# 0. Cadrer la question
+# 0. Frame the question
 
-- La question est l'argument du skill, sinon le sujet en cours dans la conversation.
-- **Hotfix, correctif ponctuel ou question factuelle** : dire en une phrase que le conseil n'est pas fait pour ça, et s'arrêter.
-- Si la décision est trop vague pour être attaquée (pas de contexte, pas de contrainte), poser **une** question à l'utilisateur avant de lancer quoi que ce soit.
-- Rédiger un **brief** commun, réutilisé tel quel par les trois agents : la décision à prendre, le dépôt et la stack, les contraintes connues, la proposition de l'utilisateur s'il en a une. Les sous-agents ne voient pas la conversation : le brief est tout ce qu'ils savent.
+- The question is the skill's argument, otherwise the current topic of the conversation.
+- **Hotfix, one-off fix or factual question**: say in one sentence that the council is not meant for that, and stop.
+- If the decision is too vague to be attacked (no context, no constraint), ask the user **one** question before launching anything.
+- Write a shared **brief**, reused as is by the three agents: the decision to make, the repository and the stack, the known constraints, the user's proposal if they have one. The subagents do not see the conversation: the brief is all they know.
 
-# 1. Chercheur et Standard, en parallèle
+# 1. Researcher and Standard, in parallel
 
-Les deux agents partent **dans le même message** (outil `Agent`, jamais `fork` : ils doivent juger sans l'orientation de la conversation). Chaque prompt commence par le brief et rappelle : lecture seule, ne rien modifier, rendre au plus 3 solutions.
+Both agents start **in the same message** (`Agent` tool, never `fork`: they must judge without the conversation's leanings). Each prompt starts with the brief and reminds them: read-only, modify nothing, return at most 3 solutions.
 
-**Chercheur** — `subagent_type: Explore`, recherche « very thorough ».
-> Cherche dans ce dépôt si cette décision, ou une décision voisine, a déjà été prise : un pattern existant, un module qui résout un problème proche, une doc, un ADR, un commit (`git log --grep`, `git log -S`). Pour chaque précédent : où il est (`fichier:ligne`), ce qu'il fait, s'il est récent ou legacy. Distingue ce que le projet fait aujourd'hui de ce qu'il a abandonné. Si rien n'existe, dis-le. Rends au plus 3 solutions tirées de ces précédents.
+**Researcher** — `subagent_type: Explore`, "very thorough" search.
+> Search this repository for whether this decision, or a similar one, has already been made: an existing pattern, a module that solves a close problem, a doc, an ADR, a commit (`git log --grep`, `git log -S`). For each precedent: where it is (`file:line`), what it does, whether it is recent or legacy. Distinguish what the project does today from what it has abandoned. If nothing exists, say so. Return at most 3 solutions drawn from these precedents.
 
 **Standard** — `subagent_type: general-purpose`.
-> Établis le standard de l'industrie pour cette décision dans cette stack : ce que recommandent la documentation officielle du framework et des outils déjà en place, puis les pratiques reconnues. Lis les fichiers de dépendances du dépôt pour connaître les versions réelles. Cite tes sources (URL ou doc). Préfère ce que le projet et son framework offrent déjà à une nouvelle dépendance. Rends au plus 3 solutions, chacune avec ses sources.
+> Establish the industry standard for this decision in this stack: what the official documentation of the framework and of the tools already in place recommends, then recognized practices. Read the repository's dependency files to know the actual versions. Cite your sources (URL or doc). Prefer what the project and its framework already offer over a new dependency. Return at most 3 solutions, each with its sources.
 
-# 2. Liste des candidates
+# 2. List of candidates
 
-Fusionner les solutions des deux rapports en une liste de **3 à 5 candidates**, sans doublon : deux solutions identiques venues des deux agents n'en font qu'une, et ce recoupement est un argument. Ajouter la proposition de l'utilisateur si elle n'y est pas. Chaque candidate : un nom court, sa description en 2 phrases, sa provenance (précédent dans le projet, standard, les deux).
+Merge the solutions from both reports into a list of **3 to 5 candidates**, with no duplicates: two identical solutions coming from both agents count as one, and that overlap is an argument. Add the user's proposal if it is not there. Each candidate: a short name, its description in 2 sentences, its origin (precedent in the project, standard, both).
 
-# 3. Pessimiste
+# 3. Pessimist
 
-Un seul agent, `subagent_type: general-purpose`, qui reçoit le brief et **toutes** les candidates, pour pouvoir les comparer.
-> Pour chaque solution, cherche toutes les raisons pour lesquelles elle échouerait dans ce projet : incompatibilité avec le code existant (vérifie-le dans le dépôt), limites du framework, cas limites, performance, sécurité, coût de migration et de maintenance, ce qui casse dans six mois. Classe chaque objection : **bloquante** (la solution ne peut pas marcher ici), **sérieuse** (elle marche, avec un coût réel) ou **mineure**. Ne propose pas de solution nouvelle. Une objection non vérifiée est signalée comme hypothèse.
+A single agent, `subagent_type: general-purpose`, which receives the brief and **all** the candidates, so it can compare them.
+> For each solution, look for every reason it would fail in this project: incompatibility with the existing code (check it in the repository), framework limits, edge cases, performance, security, migration and maintenance cost, what breaks in six months. Classify each objection: **blocking** (the solution cannot work here), **serious** (it works, at a real cost) or **minor**. Do not propose a new solution. An unverified objection is flagged as an assumption.
 
-# 4. Synthèse
+# 4. Synthesis
 
-Classer les candidates par **garantie de fonctionnement** : une objection bloquante non levée écarte la candidate ; ensuite, moins d'objections sérieuses, puis un précédent dans le projet, puis le recoupement avec le standard. Une objection du Pessimiste que le rapport du Chercheur contredit (le code prouve que ça marche déjà) est levée.
+Rank the candidates by **guarantee of working**: an unlifted blocking objection rules the candidate out; then, fewer serious objections, then a precedent in the project, then overlap with the standard. An objection from the Pessimist that the Researcher's report contradicts (the code proves it already works) is lifted.
 
-Présenter :
+Present, in the user's language:
 
 ```
-## Conseil : <la décision, en une ligne>
+## Council: <the decision, in one line>
 
-### 1. <nom>
-<2-3 phrases : ce que c'est et pourquoi elle est en tête.>
-**Argument le plus fort :** <une phrase, avec sa source : fichier:ligne, doc ou URL>
-**Risque principal :** <l'objection la plus lourde du Pessimiste, en une phrase>
+### 1. <name>
+<2-3 sentences: what it is and why it comes first.>
+**Strongest argument:** <one sentence, with its source: file:line, doc or URL>
+**Main risk:** <the Pessimist's heaviest objection, in one sentence>
 
-### 2. <nom>
+### 2. <name>
 …
 
-### 3. <nom>
+### 3. <name>
 …
 
-**Écartées :** <candidate> — <l'objection bloquante, en une phrase>
-**Recommandation :** <la 1, ou pourquoi l'écart entre la 1 et la 2 est trop mince pour trancher sans l'utilisateur>
+**Ruled out:** <candidate> — <the blocking objection, in one sentence>
+**Recommendation:** <number 1, or why the gap between 1 and 2 is too thin to decide without the user>
 ```
 
-- Moins de 3 candidates survivantes : présenter celles qui restent et le dire.
-- Les trois agents se contredisent sans que le code ou une source ne tranche : le dire dans la recommandation, c'est une décision à prendre par l'utilisateur.
-- S'arrêter là et attendre son choix : ne rien implémenter.
+- Fewer than 3 surviving candidates: present those that remain and say so.
+- The three agents contradict each other and neither the code nor a source settles it: say so in the recommendation; it is a decision for the user to make.
+- Stop there and wait for their choice: implement nothing.

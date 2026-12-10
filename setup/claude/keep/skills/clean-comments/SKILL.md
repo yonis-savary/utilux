@@ -1,74 +1,74 @@
 ---
 name: clean-comments
-description: Fait le ménage dans les commentaires ajoutés sur la branche courante en appliquant la règle « Comments » des guidelines perso, directement dans le working tree, sans rien commiter
+description: Cleans up the comments added on the current branch by applying the "Comments" rule of the personal guidelines, directly in the working tree, without committing anything
 ---
 
-Ce skill **modifie des fichiers mais ne commite ni ne pousse jamais**. Il ne touche qu'aux commentaires introduits par la branche : ceux qui existaient déjà sur la base ne sont pas concernés.
+This skill **modifies files but never commits or pushes**. It only touches comments introduced by the branch: those that already existed on the base are out of scope.
 
-**STOPPER TOUT SI UNE DES COMMANDES ÉCHOUE** : le reste du skill repose dessus.
+**STOP EVERYTHING IF ANY OF THE COMMANDS FAILS**: the rest of the skill depends on it.
 
-# La règle
+# The rule
 
-La seule référence est la section **Comments** de `~/.claude/guidelines/guidelines.md` (déjà chargée via `CLAUDE.md` ; sinon la lire). Ne pas la reformuler ni l'assouplir ici : chaque décision de l'étape 4 s'y rapporte.
+The only reference is the **Comments** section of `~/.claude/guidelines/guidelines.md` (already loaded through `CLAUDE.md`; otherwise read it). Do not rephrase or soften it here: every decision in step 4 refers to it.
 
-# Étapes
+# Steps
 
-## 1. Branche de base
+## 1. Base branch
 
 ```bash
 gxb
 git status --porcelain
 ```
 
-Déterminer la base exactement comme l'étape 2 du skill `mr-resume`, sans réimplémenter une autre logique. Si l'utilisateur a indiqué une base dans la conversation, la sienne prime. Annoncer la base retenue et continuer.
+Determine the base exactly as step 2 of the `mr-resume` skill does, without reimplementing a different logic. If the user gave a base in the conversation, theirs wins. Announce the chosen base and continue.
 
-## 2. Périmètre
+## 2. Scope
 
 ```bash
 MB=$(git merge-base origin/<base> HEAD)
 git diff --name-only $MB
-git diff -U0 $MB -- <fichier>
+git diff -U0 $MB -- <file>
 ```
 
-Le diff part du merge-base **vers le working tree** : il couvre les commits de la branche et les modifications non commitées. Ignorer les fichiers générés, vendorisés, les lockfiles et les traductions.
+The diff goes from the merge-base **to the working tree**: it covers the branch's commits and the uncommitted changes. Ignore generated files, vendored files, lockfiles and translations.
 
-## 3. Repérer les commentaires ajoutés
+## 3. Find the added comments
 
-Dans les lignes `+`, relever tout commentaire selon la syntaxe du langage du fichier : docblocks, commentaires de ligne, commentaires de bloc, commentaires dans les templates.
+In the `+` lines, note every comment according to the syntax of the file's language: docblocks, line comments, block comments, comments in templates.
 
-Ouvrir le fichier **dans son état actuel** pour voir chaque commentaire avec le code qu'il accompagne : un commentaire se juge à côté de son code, jamais seul.
+Open the file **in its current state** to see each comment next to the code it accompanies: a comment is judged beside its code, never on its own.
 
-Un commentaire qui existait déjà sur la base et n'a été que déplacé ou réindenté n'est pas ajouté : le laisser.
+A comment that already existed on the base and was only moved or reindented is not added: leave it.
 
-## 4. Décider, commentaire par commentaire
+## 4. Decide, comment by comment
 
-Pour chacun, une seule décision :
+For each one, a single decision:
 
-- **Supprimer** — il ne relève ni d'une contrainte d'implémentation technique ni d'une règle métier contraignante. C'est le cas par défaut, et celui de tout docblock qui décrit une classe, une méthode, une propriété ou une constante.
-- **Réduire** — un docblock qui mêle description et annotation de type utile à l'analyse statique : ne garder que le tag de type. Un tag qui répète le type natif de la signature est supprimé aussi.
-- **Raccourcir** — le commentaire est justifié mais dépasse une phrase courte : le ramener à l'essentiel de la contrainte.
-- **Garder** — contrainte technique ou règle métier, déjà en une phrase courte. Les `TODO` / `FIXME` / `HACK` avec contexte sont gardés.
+- **Delete** — it is neither a technical implementation constraint nor a binding business rule. This is the default case, and the case of every docblock that describes a class, a method, a property or a constant.
+- **Reduce** — a docblock that mixes a description with a type annotation useful to static analysis: keep only the type tag. A tag that repeats the signature's native type is deleted too.
+- **Shorten** — the comment is justified but runs longer than one short sentence: cut it down to the core of the constraint.
+- **Keep** — a technical constraint or a business rule, already in one short sentence. `TODO` / `FIXME` / `HACK` with context are kept.
 
-Dans le doute, supprimer : c'est ce que dit la règle.
+When in doubt, delete: that is what the rule says.
 
-Si un commentaire supprimé compensait un nom ou une structure peu clairs, **ne pas refactoriser** : le signaler dans le compte-rendu, l'utilisateur décidera.
+If a deleted comment made up for an unclear name or structure, **do not refactor**: flag it in the report, the user will decide.
 
-## 5. Appliquer
+## 5. Apply
 
-Faire les suppressions et réécritures. Ne toucher qu'aux commentaires : aucune autre ligne de code ne change.
+Make the deletions and rewrites. Touch only comments: no other line of code changes.
 
-Laisser le fichier propre : pas de docblock vide, pas de ligne vide orpheline laissée par la suppression, indentation intacte.
+Leave the file clean: no empty docblock, no orphan blank line left by a deletion, indentation intact.
 
-**Ne rien commiter, ne rien pousser.**
+**Do not commit anything, do not push anything.**
 
-## 6. Compte-rendu
+## 6. Report
 
-Afficher :
+Show:
 
-- la base retenue et le nombre de fichiers examinés,
-- le nombre de commentaires supprimés, réduits, raccourcis et gardés,
-- pour chaque commentaire **gardé ou raccourci** : `fichier:ligne` et la contrainte qu'il porte, en quelques mots,
-- les endroits où un commentaire supprimé masquait un problème de nommage ou de structure,
-- la sortie de `git diff --stat`.
+- the chosen base and the number of files examined,
+- the number of comments deleted, reduced, shortened and kept,
+- for each comment **kept or shortened**: `file:line` and the constraint it carries, in a few words,
+- the places where a deleted comment was hiding a naming or structure problem,
+- the output of `git diff --stat`.
 
-Ne pas lister un par un les commentaires supprimés : le diff les montre.
+Do not list the deleted comments one by one: the diff shows them.

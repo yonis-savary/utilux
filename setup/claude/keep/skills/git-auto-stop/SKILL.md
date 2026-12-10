@@ -1,16 +1,16 @@
 ---
 name: git-auto-stop
-description: Désactive le mode Git autonome ouvert par `/git-auto` et rétablit les règles Git des guidelines perso — plus de commit ni de push sans demande. Lancé uniquement par l'utilisateur avec `/git-auto-stop`.
+description: Turns off the autonomous Git mode opened by `/git-auto` and restores the Git rules of the personal guidelines — no more commits or pushes without being asked. Started only by the user with `/git-auto-stop`.
 disable-model-invocation: true
 ---
 
-À partir de maintenant, la permission donnée par `/git-auto` est **retirée**. La section **Git** de `~/.claude/guidelines/guidelines.md` s'applique de nouveau telle qu'elle est écrite : ne commiter et ne pousser que sur demande explicite de l'utilisateur.
+From now on, the permission granted by `/git-auto` is **withdrawn**. The **Git** section of `~/.claude/guidelines/guidelines.md` applies again as written: commit and push only when the user explicitly asks.
 
-# En sortant du mode
+# When leaving the mode
 
-1. Ne rien commiter ni pousser de plus, y compris ce qui était en cours.
-2. Faire un point en quelques lignes :
-   - la branche courante ;
-   - les commits créés pendant le mode et s'ils sont poussés (`git log --oneline @{u}..` si un upstream existe, sinon les commits absents de toute branche distante) ;
-   - les changements non commités (`git status --short`).
-3. Confirmer en une phrase que les règles des guidelines sont rétablies. Ne rien proposer de pousser : c'est à l'utilisateur de le demander.
+1. Do not commit or push anything more, including work in progress.
+2. Give a status in a few lines:
+   - the current branch;
+   - the commits created during the mode and whether they are pushed (`git log --oneline @{u}..` if an upstream exists, otherwise the commits missing from every remote branch);
+   - the uncommitted changes (`git status --short`).
+3. Confirm in one sentence that the guideline rules are restored. Do not offer to push anything: it is up to the user to ask.

@@ -1,28 +1,28 @@
 ---
 name: git-auto
-description: Active pour le reste de la session le mode Git autonome — l'agent crée ses branches, commite et pousse quand il le juge utile, sans demander. Lancé uniquement par l'utilisateur avec `/git-auto` ; `/git-auto-stop` le désactive.
+description: Turns on autonomous Git mode for the rest of the session — the agent creates its branches, commits and pushes whenever it sees fit, without asking. Started only by the user with `/git-auto`; `/git-auto-stop` turns it off.
 disable-model-invocation: true
 ---
 
-À partir de maintenant et **jusqu'à `/git-auto-stop` ou la fin de la session**, la règle « Never commit or push unless I ask » de la section **Git** de `~/.claude/guidelines/guidelines.md` est levée. Tout le reste de cette section continue de s'appliquer, en particulier les conventions de message de commit (celle du projet d'abord).
+From now on and **until `/git-auto-stop` or the end of the session**, the rule "Never commit or push unless I ask" from the **Git** section of `~/.claude/guidelines/guidelines.md` is lifted. The rest of that section still applies, in particular the commit message conventions (the project's own first).
 
-# Ce qui est autorisé sans demander
+# What is allowed without asking
 
-- **Créer une branche** dès que le travail en a besoin, nommée selon les conventions du projet (lire `git branch -a` et l'historique pour les repérer).
-- **Commiter au fur et à mesure** : un commit par préoccupation, dès qu'une étape cohérente est terminée, sans attendre la fin de la tâche.
-- **Pousser** la branche de travail (`git push -u origin <branche>` la première fois), quand l'agent le juge utile.
+- **Create a branch** as soon as the work needs one, named after the project's conventions (read `git branch -a` and the history to find them).
+- **Commit as you go**: one commit per concern, as soon as a coherent step is done, without waiting for the end of the task.
+- **Push** the working branch (`git push -u origin <branch>` the first time), whenever the agent sees fit.
 
-# Branche protégée (`main`, `master`, `develop`, branches de release…)
+# Protected branch (`main`, `master`, `develop`, release branches…)
 
-- **Commiter** dessus est permis, mais prévenir l'utilisateur à chaque commit, en nommant la branche.
-- **Pousser** dessus exige son autorisation explicite, demandée à chaque fois.
+- **Committing** to it is allowed, but warn the user at every commit, naming the branch.
+- **Pushing** to it requires the user's explicit permission, asked for every time.
 
-# Ce qui reste interdit, mode actif ou non
+# What stays forbidden, whether the mode is on or not
 
-- **Réécrire un historique déjà poussé** (`push --force`, rebase ou amend d'un commit poussé) sans demande explicite de l'utilisateur.
-- Ouvrir, fusionner ou fermer une pull request : ce n'est pas couvert par ce mode.
-- **Commiter un secret** (`.env`, credentials, token, clé…), même sur demande. Si l'utilisateur n'a pas d'autre choix, c'est à lui de le commiter à la main : l'agent laisse le fichier hors de ses commits et le lui signale.
+- **Rewriting history that was already pushed** (`push --force`, rebase or amend of a pushed commit) without an explicit request from the user.
+- Opening, merging or closing a pull request: this mode does not cover it.
+- **Committing a secret** (`.env`, credentials, token, key…), even when asked. If the user has no other choice, they commit it by hand: the agent leaves the file out of its commits and tells them.
 
-# En entrant dans le mode
+# When entering the mode
 
-Confirmer en une phrase que le mode Git autonome est actif, rappeler qu'il se désactive avec `/git-auto-stop`, puis reprendre le travail en cours. S'il y a déjà des changements non commités qui forment une étape cohérente, les commiter.
+Confirm in one sentence that autonomous Git mode is on, remind the user that `/git-auto-stop` turns it off, then resume the current work. If there are already uncommitted changes that form a coherent step, commit them.

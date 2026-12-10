@@ -1,237 +1,234 @@
 ---
 name: branch-review
 description: >-
-  Self-review de sa propre branche avant de l'envoyer en review : revue à froid par
-  un sous-agent sans contexte (effort xhigh) dans un worktree, reproduction de chaque
-  constat sur le clone principal emprunté par verrou (`gxlock`), dans le navigateur
-  avec Playwright ou par un test, puis présentation des constats reproduits.
-  L'utilisateur choisit ceux à corriger ; les correctifs sont faits dans le worktree
-  de la branche, commités, puis vérifiés à leur tour sous verrou. Argument : une
-  branche ou une clé de ticket (`/branch-review SCRUM-123`), la branche courante
-  sinon. Use when the user invokes `/branch-review`, asks "relis ma branche avant
-  review", "self-review", "revue à froid de ma branche", "un second regard avant
-  d'envoyer en review", "revue sans contexte puis corrige". Pas pour la PR d'un
-  collègue (`branch-feedback`) ni pour traiter les retours déjà postés sur une PR
-  (`branch-fix`).
+  Self-review of your own branch before sending it for review: cold review by a
+  context-free subagent (effort xhigh) in a worktree, reproduction of each finding
+  on the main clone borrowed through a lock (`gxlock`), in the browser with
+  Playwright or through a test, then presentation of the reproduced findings. The
+  user picks which ones to fix; the fixes are made in the branch's worktree,
+  committed, then verified in turn under the lock. Argument: a branch or a ticket
+  key (`/branch-review SCRUM-123`), otherwise the current branch. Use when the user
+  invokes `/branch-review`, asks "relis ma branche avant review", "self-review",
+  "revue à froid de ma branche", "un second regard avant d'envoyer en review",
+  "revue sans contexte puis corrige". Not for a colleague's PR (`branch-feedback`)
+  nor for handling feedback already posted on a PR (`branch-fix`).
 ---
 
-# Self-review d'une branche
+# Self-review of a branch
 
-Celui qui a construit la branche la relit avec ses propres hypothèses, et ne voit
-donc pas ce qu'elles cachent. Ici, un sous-agent sans contexte la lit comme un
-relecteur extérieur, chaque constat est prouvé sur la stack locale, puis seuls les
-points que l'utilisateur retient sont corrigés.
+Whoever built the branch rereads it with their own assumptions, and so cannot see
+what those assumptions hide. Here, a context-free subagent reads it like an outside
+reviewer, each finding is proven on the local stack, and only the points the user
+keeps get fixed.
 
-Une revue en xhigh coûte cher : annoncer la cible avant de lancer.
+An xhigh review is expensive: announce the target before launching it.
 
-## 1. Fixer la cible
+## 1. Pin down the target
 
-- **Dépôt** : son slug est le nom du remote `origin` sans workspace ni `.git`
-  (`evoliz` pour `triiptic/evoliz`). Le clone principal est la première entrée de
+- **Repository**: its slug is the name of the `origin` remote without the workspace
+  or `.git` (`evoliz` for `triiptic/evoliz`). The main clone is the first entry of
   `git worktree list`.
-- **Branche** : l'argument.
-  - Une clé de ticket (`SCRUM-123`) : `git fetch origin`, puis
-    `git branch -a --list '*<clé>*'`. Une seule branche : la prendre. Plusieurs :
-    demander laquelle. Aucune : le dire et s'arrêter.
-  - Sans argument : la branche courante. Si c'est `master`, `develop` ou une
-    branche protégée, s'arrêter.
-- **PR et base** : `search_repository_pull_requests` (`repository`, `branch`). La
-  base est la branche de destination de la PR. Sans PR, prendre parmi
-  `origin/master`, `origin/develop` et les branches `origin/feature/*` celle qui
-  donne le moins de commits d'écart :
-  `git rev-list --count $(git merge-base origin/<candidat> <branche>)..<branche>`.
-- **Modifications non commitées** dans le worktree qui porte la branche : la revue
-  ne porte que sur les commits. Le dire, et demander s'il faut commiter d'abord.
+- **Branch**: the argument.
+  - A ticket key (`SCRUM-123`): `git fetch origin`, then
+    `git branch -a --list '*<key>*'`. One branch: take it. Several: ask which one.
+    None: say so and stop.
+  - No argument: the current branch. If it is `master`, `develop` or a protected
+    branch, stop.
+- **PR and base**: `search_repository_pull_requests` (`repository`, `branch`). The
+  base is the PR's destination branch. Without a PR, pick among `origin/master`,
+  `origin/develop` and the `origin/feature/*` branches the one that gives the fewest
+  commits of difference:
+  `git rev-list --count $(git merge-base origin/<candidate> <branch>)..<branch>`.
+- **Uncommitted changes** in the worktree holding the branch: the review covers
+  commits only. Say so, and ask whether to commit first.
 
-Annoncer la branche, la base et le nombre de commits.
+Announce the branch, the base and the number of commits.
 
-## 2. Ouvrir le worktree de revue
+## 2. Open the review worktree
 
-Un worktree détaché, à côté du clone principal, jamais dedans :
+A detached worktree, next to the main clone, never inside it:
 
 ```bash
-git worktree add --detach <clone-principal>.worktrees/<slug>-review <branche>
+git worktree add --detach <main-clone>.worktrees/<slug>-review <branch>
 ```
 
-`<slug>` est la clé du ticket, sinon le nom de la branche avec `/` remplacé par
-`-`. S'il existe déjà, le remettre sur la branche (`git -C <chemin> checkout
---detach <branche>`) après avoir vérifié qu'il est propre.
+`<slug>` is the ticket key, otherwise the branch name with `/` replaced by `-`. If
+it already exists, put it back on the branch (`git -C <path> checkout --detach
+<branch>`) after checking that it is clean.
 
-Il sert à la revue et à la reproduction : les tests temporaires y sont commités
-librement, puisqu'il est détaché et jeté à la fin. La branche elle-même n'est
-touchée qu'à l'étape 6.
+It is used for the review and the reproduction: temporary tests are committed there
+freely, since it is detached and thrown away at the end. The branch itself is only
+touched in step 6.
 
-## 3. Lancer la revue à froid
+## 3. Launch the cold review
 
-- Outil `Agent`, `subagent_type: general-purpose`. **Jamais `fork`** : un fork
-  hérite de la conversation, ce qui annule l'intérêt de la revue.
-- `effort: xhigh`, jamais `max` (plus de 25 minutes). `high` si l'utilisateur
-  demande une revue plus légère. L'appel de ce skill vaut demande explicite du
-  niveau d'effort.
-- **Le brief ne contient que la cible, les axes, les contraintes et le format de
-  rendu.** Ni les conclusions de la session, ni les hypothèses, ni le ticket, ni ce
-  qu'on soupçonne d'être fragile.
+- `Agent` tool, `subagent_type: general-purpose`. **Never `fork`**: a fork inherits
+  the conversation, which defeats the purpose of the review.
+- `effort: xhigh`, never `max` (more than 25 minutes). `high` if the user asks for a
+  lighter review. Invoking this skill counts as an explicit request for the effort
+  level.
+- **The brief contains only the target, the focus areas, the constraints and the
+  output format.** Not the session's conclusions, the assumptions, the ticket, or
+  what you suspect is fragile.
 
-Brief, à recopier en remplaçant les `<…>` :
+Brief, to copy while replacing the `<…>`:
 
 ```markdown
-Tu fais une revue de code à froid. Tu n'as aucun contexte sur ce travail, et c'est voulu : forme ton jugement uniquement à partir du code.
+You are doing a cold code review. You have no context on this work, and that is intentional: form your judgment from the code alone.
 
-## Cible
+## Target
 
-- Dépôt : <chemin absolu du worktree de revue> (<la stack en une ligne, par exemple pour evoliz : du PHP legacy sous `public/` et du Laravel 12, cohabitant dans le même dépôt>).
-- Le diff à relire est `git diff origin/<base>...HEAD` (trois points). `git log origin/<base>..HEAD` donne les messages de commit.
-- Lis chaque fichier touché en entier quand le diff ne suffit pas. Suis aussi les appelants et les appelés hors du diff, dès qu'un comportement en dépend.
+- Repository: <absolute path of the review worktree> (<the stack in one line, for example for evoliz: legacy PHP under `public/` and Laravel 12, coexisting in the same repository>).
+- The diff to review is `git diff origin/<base>...HEAD` (three dots). `git log origin/<base>..HEAD` gives the commit messages.
+- Read each touched file in full when the diff is not enough. Also follow callers and callees outside the diff whenever a behaviour depends on them.
 
-## Ce que tu cherches
+## What you are looking for
 
-1. **Bugs** : comportement faux, cas limites, données mal écrites ou mal datées, conditions de course entre onglets, requêtes ou pods, régressions sur l'existant, fuite entre sociétés ou utilisateurs, problème de sécurité.
-2. **Performance** : coût ajouté à chaque requête (SQL, cache, sérialisation), requêtes non indexées ou en N+1, commandes ou tâches planifiées qui ne tiennent pas à l'échelle de la production. Dis quelle échelle tu supposes.
-3. **Rabbit-holes, états applicatifs bloquants ou incohérents** : un utilisateur bloqué ou déconnecté à tort, une boucle de redirection, une donnée qui ne se met jamais à jour ou se met à jour deux fois, une divergence entre deux sources de vérité (base, cache, sessions), un comportement différent entre deux contextes de l'application. Couvre aussi les pannes d'une dépendance, les déploiements progressifs, et un code qui marche en test mais pas en prod.
+1. **Bugs**: wrong behaviour, edge cases, data written or dated incorrectly, race conditions between tabs, requests or pods, regressions on existing behaviour, leaks between companies or users, security issues.
+2. **Performance**: cost added to every request (SQL, cache, serialization), unindexed or N+1 queries, commands or scheduled tasks that do not hold up at production scale. Say what scale you assume.
+3. **Rabbit holes, blocking or inconsistent application states**: a user wrongly blocked or logged out, a redirect loop, data that never updates or updates twice, a divergence between two sources of truth (database, cache, sessions), different behaviour between two contexts of the application. Also cover outages of a dependency, progressive deployments, and code that works in tests but not in production.
 
-Ignore le style, le nommage et le formatage, sauf s'ils cachent un bug.
+Ignore style, naming and formatting, unless they hide a bug.
 
-## Contraintes
+## Constraints
 
-- Lecture seule : n'édite aucun fichier, ne change pas de commit, ne fais ni stash, ni commit, ni push.
-- Ne lance rien sur la stack locale (tests, builds, commandes dans les conteneurs) : elle est partagée et réservée par verrou. Tu peux lire le code, utiliser git et grep, et lire la base de dev locale en lecture seule.
-- N'utilise aucun outil qui touche la production.
-- Un point non vérifié n'est pas un constat. Dis ce que tu as lu pour l'établir, et indique ton niveau de confiance.
+- Read-only: do not edit any file, do not change commits, do not stash, commit or push.
+- Do not run anything on the local stack (tests, builds, commands in the containers): it is shared and reserved through a lock. You may read the code, use git and grep, and read the local dev database read-only.
+- Do not use any tool that touches production.
+- An unverified point is not a finding. Say what you read to establish it, and state your confidence level.
 
-## Rendu
+## Output
 
-En français, sous forme de liste classée du plus grave au moins grave. Chaque point donne :
-- `fichier:ligne` ;
-- la catégorie (bug, performance, état bloquant, incohérence) ;
-- la gravité (bloquant, majeur, mineur) ;
-- le scénario concret : quel état ou quelle entrée produit quel résultat faux ;
-- comment tu l'as établi et ta confiance (élevée, moyenne, faible) ;
-- comment le reproduire sur l'environnement de dev local : la commande, le test ou la suite d'entrées qui fait apparaître le résultat faux, et ce qu'on doit alors observer. Si tu ne vois pas comment le reproduire en local, dis-le et pourquoi ;
-- observable dans le navigateur : oui ou non. Si oui, les étapes côté utilisateur (pages ouvertes, actions, onglets ou appareils) et ce qu'on doit voir à l'écran si le problème existe ;
-- la piste de correction, en une ou deux lignes.
+In French, as a list ranked from most to least severe. Each point gives:
+- `file:line`;
+- the category (bug, performance, blocking state, inconsistency);
+- the severity (blocking, major, minor);
+- the concrete scenario: which state or input produces which wrong result;
+- how you established it and your confidence (high, medium, low);
+- how to reproduce it on the local dev environment: the command, the test or the sequence of inputs that makes the wrong result appear, and what should then be observed. If you do not see how to reproduce it locally, say so and why;
+- observable in the browser: yes or no. If yes, the user-side steps (pages opened, actions, tabs or devices) and what should be seen on screen if the problem exists;
+- the fix direction, in one or two lines.
 
-Termine par les zones que tu n'as pas pu vérifier, et pourquoi. Ne fais pas de résumé de ce que fait la branche.
+End with the areas you could not verify, and why. Do not summarize what the branch does.
 ```
 
-Pendant la revue, qui tourne en arrière-plan : ne pas refaire la revue soi-même, ne
-pas lire le fichier de sortie du sous-agent, et ne jamais annoncer ses résultats
-avant la notification.
+While the review runs in the background: do not redo the review yourself, do not
+read the subagent's output file, and never announce its results before the
+notification.
 
-## 4. Prouver chaque constat
+## 4. Prove each finding
 
-Un sous-agent présente ses erreurs avec la même assurance que ses vrais constats.
-Aucun constat n'est présenté comme un retour tant qu'il n'a pas été reproduit.
+A subagent presents its mistakes with the same confidence as its real findings. No
+finding is presented as feedback until it has been reproduced.
 
-### Lire
+### Read
 
-Reprendre chaque constat à `fichier:ligne` et suivre le scénario jusqu'au résultat
-annoncé. Si la lecture le contredit, il est **écarté** sans aller plus loin.
+Take each finding at `file:line` and follow the scenario up to the announced result.
+If reading contradicts it, it is **dismissed** without going further.
 
-### Préparer les reproductions
+### Prepare the reproductions
 
-Dans le worktree de revue, écrire les tests temporaires qui doivent échouer sur les
-scénarios décrits, et les commiter (commit jetable). Relever, pour chaque mutation de
-données prévue (clé de cache supprimée, ligne modifiée), la valeur à restaurer.
+In the review worktree, write the temporary tests that should fail on the described
+scenarios, and commit them (throwaway commit). For each planned data mutation
+(deleted cache key, modified row), note the value to restore.
 
-### Reproduire sous verrou, en une seule passe
+### Reproduce under the lock, in a single pass
 
-Depuis le worktree de revue :
+From the review worktree:
 
-1. `gxlock acquire`. Stack occupée : attendre en arrière-plan avec `Monitor`
-   (`until gxlock acquire; do sleep 30; done`). Un verrou orphelin ne se force que
-   si l'utilisateur le demande.
-2. `gxlock switch`. Si la stack synchronise les fichiers de façon asynchrone,
-   vérifier qu'un fichier modifié par la branche est à jour dans le conteneur. Si la
-   branche change un fichier de dépendances verrouillé, réinstaller. Si elle touche
-   des sources front, builder selon les règles du dépôt, puis `gxlock bring` et
-   jeter ces fichiers générés dans le worktree de revue.
-3. Rejouer tous les constats restants, du plus direct au plus lourd :
-   - les tests et commandes, comme l'indique le `CLAUDE.md` du dépôt ;
-   - le navigateur pour les constats observables (voir ci-dessous) ;
-   - une mutation temporaire des données de dev qui force l'état décrit.
+1. `gxlock acquire`. Stack busy: wait in the background with `Monitor`
+   (`until gxlock acquire; do sleep 30; done`). An orphan lock is only forced if
+   the user asks.
+2. `gxlock switch`. If the stack syncs files asynchronously, check that a file
+   changed by the branch is up to date in the container. If the branch changes a
+   locked dependency file, reinstall. If it touches front-end sources, build
+   according to the repository's rules, then `gxlock bring` and discard those
+   generated files in the review worktree.
+3. Replay all remaining findings, from the most direct to the heaviest:
+   - tests and commands, as the repository's `CLAUDE.md` says;
+   - the browser for observable findings (see below);
+   - a temporary mutation of the dev data that forces the described state.
 
-   Relire le code ne compte pas comme une reproduction.
-4. Restaurer les données modifiées, vérifier que le clone principal est propre,
-   puis `gxlock release`. Le verrou ne se garde jamais pendant une question à
-   l'utilisateur.
+   Rereading the code does not count as a reproduction.
+4. Restore the modified data, check that the main clone is clean, then
+   `gxlock release`. The lock is never held during a question to the user.
 
-### Navigateur
+### Browser
 
-- Si le dépôt fournit le skill `playwright-qa`, le suivre pour les comptes et
-  identifiants. S'il fournit `dev-test-account` et qu'un compte vierge est
-  nécessaire, l'utiliser plutôt que de modifier un compte existant. Sinon, piloter
-  directement les outils MCP Playwright.
-- **Environnement local uniquement.** Jamais la préprod ni la prod, aucun paiement
-  réel, aucun e-mail vers une vraie adresse.
-- Plusieurs onglets : `browser_tabs` dans un seul serveur Playwright. Deux
-  appareils : un parcours dans `playwright-chromium`, l'autre dans
-  `playwright-firefox`, qui ne partagent ni cookies ni session.
-- Scénario lié au temps : ne jamais attendre un vrai délai. Simuler l'état dans les
-  données de dev, le dire, et le restaurer.
-- Preuve de chaque constat rejoué : URL finale, texte visible pertinent, capture
-  d'écran rangée dans le scratchpad, état des données relu en lecture seule.
-  Préférer une capture ou `browser_find` à `browser_snapshot` sur une page lourde.
-- Fermer les navigateurs à la fin de la passe.
+- If the repository provides the `playwright-qa` skill, follow it for accounts and
+  credentials. If it provides `dev-test-account` and a blank account is needed, use
+  it rather than modifying an existing account. Otherwise, drive the Playwright MCP
+  tools directly.
+- **Local environment only.** Never preprod or production, no real payment, no
+  email to a real address.
+- Several tabs: `browser_tabs` in a single Playwright server. Two devices: one
+  journey in `playwright-chromium`, the other in `playwright-firefox`, which share
+  neither cookies nor session.
+- Time-related scenario: never wait for a real delay. Simulate the state in the dev
+  data, say so, and restore it.
+- Proof for each replayed finding: final URL, relevant visible text, screenshot
+  stored in the scratchpad, data state reread read-only. Prefer a screenshot or
+  `browser_find` to `browser_snapshot` on a heavy page.
+- Close the browsers at the end of the pass.
 
 ### Verdicts
 
-| Verdict | Sens |
+| Verdict | Meaning |
 |---|---|
-| **confirmé, navigateur** | reproduit à l'écran, preuve à l'appui |
-| **confirmé, test** | reproduit par un test, une commande ou une mutation, avec ce qui a été exécuté et observé |
-| **non reproduit** | tenté sans effet, ou hors de portée en local (échelle de la prod, course entre pods). Dire ce qui a été tenté et ce qui permettrait de trancher |
-| **écarté** | faux à la lecture du code, avec la raison en une ligne |
+| **confirmed, browser** | reproduced on screen, with proof |
+| **confirmed, test** | reproduced by a test, a command or a mutation, with what was run and observed |
+| **not reproduced** | attempted without effect, or out of reach locally (production scale, race between pods). Say what was attempted and what would settle it |
+| **dismissed** | wrong on reading the code, with the reason in one line |
 
-## 5. Présenter et laisser choisir
+## 5. Present and let the user choose
 
-- Les constats confirmés, du plus grave au moins grave, numérotés, via
-  `ReportFindings` quand l'outil est disponible (verdict `CONFIRMED` ; gravité
-  `important` pour un bloquant ou un majeur introduit par la branche,
-  `pre_existing` pour un défaut antérieur, `nit` pour un mineur), sinon en tableau.
-  Chacun dit ce qui a été exécuté, ce qui a été observé, le chemin absolu de la
-  capture s'il y en a une, et la piste de correction.
-- Puis, à part et en texte : les non reproduits (ce ne sont pas des retours), les
-  écartés avec leur raison, et les zones que le sous-agent n'a pas pu vérifier.
+- The confirmed findings, from most to least severe, numbered, through
+  `ReportFindings` when the tool is available (verdict `CONFIRMED`; severity
+  `important` for a blocking or major issue introduced by the branch,
+  `pre_existing` for an earlier defect, `nit` for a minor one), otherwise as a
+  table. Each says what was run, what was observed, the absolute path of the
+  screenshot if there is one, and the fix direction.
+- Then, separately and as text: the non-reproduced ones (they are not feedback),
+  the dismissed ones with their reason, and the areas the subagent could not
+  verify.
 
-Demander lesquels corriger, par leurs numéros. L'utilisateur peut aussi retenir un
-point non reproduit. Rien n'est corrigé sans ce choix ; aucun point retenu :
-passer à l'étape 8.
+Ask which ones to fix, by their numbers. The user may also keep a non-reproduced
+point. Nothing is fixed without this choice; no point kept: go to step 8.
 
-## 6. Corriger dans le worktree de la branche
+## 6. Fix in the branch's worktree
 
-- Un worktree porte déjà la branche (`git worktree list`) : y travailler, après
-  avoir vérifié qu'il est propre. Sinon, en créer un à côté du clone principal :
-  `git worktree add <clone-principal>.worktrees/<slug> <branche>`. Jamais de
-  correction dans le clone principal ni dans le worktree de revue.
-- Y basculer avec `EnterWorktree` (`path`).
-- Corriger chaque point retenu en suivant le `CLAUDE.md` du dépôt et les guidelines
-  de l'utilisateur. Un test qui démontrait un constat et qui vaut d'être gardé est
-  reporté ici, avec la correction.
-- Un commit par sujet, message sur le *pourquoi*, au format des commits du dépôt.
+- A worktree already holds the branch (`git worktree list`): work there, after
+  checking that it is clean. Otherwise, create one next to the main clone:
+  `git worktree add <main-clone>.worktrees/<slug> <branch>`. Never fix in the
+  main clone or in the review worktree.
+- Switch to it with `EnterWorktree` (`path`).
+- Fix each kept point following the repository's `CLAUDE.md` and the user's
+  guidelines. A test that demonstrated a finding and is worth keeping is carried
+  over here, with the fix.
+- One commit per topic, message about the *why*, in the repository's commit format.
 
-## 7. Vérifier sous verrou
+## 7. Verify under the lock
 
-Depuis le worktree de la branche, même séquence qu'à l'étape 4 : `gxlock acquire`,
-`gxlock switch`, puis :
+From the branch's worktree, same sequence as in step 4: `gxlock acquire`,
+`gxlock switch`, then:
 
-- rejouer la reproduction de chaque point corrigé : elle ne doit plus montrer le
-  résultat faux (même parcours navigateur, même test) ;
-- lancer les tests et le lint indiqués par le `CLAUDE.md` sur ce qui a changé ;
-- après un build, `gxlock bring`, puis relire et commiter les fichiers générés.
+- replay the reproduction of each fixed point: it must no longer show the wrong
+  result (same browser journey, same test);
+- run the tests and the lint given by the `CLAUDE.md` on what changed;
+- after a build, `gxlock bring`, then review and commit the generated files.
 
-Un échec dû aux corrections : `gxlock release`, corriger dans le worktree,
-commiter, recommencer. Restaurer les données, puis `gxlock release`.
+A failure caused by the fixes: `gxlock release`, fix in the worktree, commit, start
+over. Restore the data, then `gxlock release`.
 
-## 8. Compte-rendu et nettoyage
+## 8. Report and cleanup
 
-- Points corrigés : `fichier:ligne`, commit, et ce que la vérification a montré.
-- Points non retenus, non reproduits et écartés, en une ligne chacun.
-- Résultat des tests et du lint.
-- `gxlock status` : le verrou doit être libéré.
+- Fixed points: `file:line`, commit, and what the verification showed.
+- Points not kept, not reproduced and dismissed, one line each.
+- Test and lint results.
+- `gxlock status`: the lock must be released.
 
-Retirer le worktree de revue : `ExitWorktree` (`keep`) si on y est, puis
-`git worktree remove <chemin>`, sans `--force`. Ses commits jetables partent avec
-lui.
+Remove the review worktree: `ExitWorktree` (`keep`) if you are in it, then
+`git worktree remove <path>`, without `--force`. Its throwaway commits go with it.
 
-Ne pas pousser : proposer le push en une ligne. Ne pas conclure que la branche est
-prête pour la review : c'est l'utilisateur qui en juge.
+Do not push: offer the push in one line. Do not conclude that the branch is ready
+for review: that is for the user to judge.
