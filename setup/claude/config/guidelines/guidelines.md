@@ -83,6 +83,10 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
   directly on a protected branch only when I ask for it.
 - One concern per commit. If the change is hard to summarize in one header, it is probably
   several commits.
+- Force-push, or rewrite a commit that was already pushed, only when I ask for it.
+- Never commit a secret (`.env`, credentials, token, key), even when asked. If there is
+  truly no other way, I commit it by hand, as a conscious choice: leave the file out of
+  your commits and tell me.
 - Interactive git flags (`-i`) don't work here; don't reach for them.
 
 ### Commit messages: Conventional Commits
