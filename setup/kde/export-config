@@ -58,25 +58,3 @@ if [ -f "$KONSOLE_DATA_PATH/$color_scheme.colorscheme" ]; then
     cp "$KONSOLE_DATA_PATH/$color_scheme.colorscheme" "$KDE_TEMPLATE_PATH/themes/konsole/"
 fi
 echo " - [EXPORTED] Konsole profile '$profile_file'"
-
-# A shortcut left empty and one set to "none" both mean no shortcut; [services] lines carry no default to compare with.
-awk '
-function shortcut(value) { return value == "" ? "none" : value }
-/^\[/ { group = $0; group_printed = 0; next }
-!/=/ || /^_k_friendly_name=/ { next }
-{
-    value = substr($0, index($0, "=") + 1)
-    split(value, fields, ",")
-    if (group !~ /^\[services\]/ && shortcut(fields[1]) == shortcut(fields[2])) next
-    if (!group_printed) { printf "%s%s\n", (exported++ ? "\n" : ""), group; group_printed = 1 }
-    print
-}' "$HOME/.config/kglobalshortcutsrc" > "$KDE_TEMPLATE_PATH/themes/kglobalshortcutsrc"
-echo " - [EXPORTED] Custom global shortcuts"
-
-rm -rf "$KDE_TEMPLATE_PATH/themes/applications"
-mkdir -p "$KDE_TEMPLATE_PATH/themes/applications"
-for file in "$HOME"/.local/share/applications/net.local.*.desktop; do
-    grep -q '^X-KDE-GlobalAccel-CommandShortcut=true$' "$file" 2>/dev/null || continue
-    cp "$file" "$KDE_TEMPLATE_PATH/themes/applications/"
-    echo " - [EXPORTED] Shortcut command '$(basename "$file")'"
-done
