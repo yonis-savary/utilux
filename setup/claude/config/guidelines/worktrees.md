@@ -5,7 +5,14 @@ single local stack. Each session writes code in its own worktree; the **main clo
 sessions borrow it one at a time through a lock, with `gxlock`.
 
 This applies to any repository whose local stack runs from the main clone (mounted or synced into containers).
-Nobody edits the main clone by hand: it belongs to the sessions borrowing it.
+While ticket sessions run, nobody edits the main clone by hand: it belongs to the sessions borrowing it.
+
+## Which mode
+
+- **Single session, by default.** Work directly in the main clone: no worktree, no lock. Before the first write or
+  stack command, run `gxlock status`; if a ticket session holds the lock, leave the main clone alone and tell the user.
+- **Worktree, for ticket work.** As soon as the task is a ticket (a Jira key, a Tower task, a skill that takes a
+  ticket), everything below applies.
 
 ## Worktree
 
