@@ -32,8 +32,14 @@ add stack-specific rules and take precedence where they conflict.
 - **Fail fast** — validate inputs early, return or throw as soon as something is wrong.
 - **Separation of concerns** — business logic, presentation, data access and utilities
   each live in their own layer.
-- **Consistency over cleverness** — follow the existing patterns, naming and structure
-  of the codebase, even when another approach looks smarter.
+- **Consistency over cleverness, modern over legacy** — follow the project's conventions
+  (naming, structure, tooling) rather than inventing your own, but always write with the
+  most modern approach the project already offers: its services, facades, framework
+  features. Never write new legacy code to match old code around it.
+  - A legacy approach is adopted only for a **technical constraint**: if the legacy code
+    you fix or extend cannot reach a facade or a service, write with what is at hand.
+  - If it can, use the modern paradigm, even in the middle of a legacy file.
+  - Consistency with surrounding legacy code, or habit, is never a reason on its own.
 - **Dependencies** — do not introduce a new external dependency unless strictly
   necessary. Explain the proposal before using it.
 
