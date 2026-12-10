@@ -9,6 +9,8 @@ add stack-specific rules and take precedence where they conflict.
   implicit assumption — decisions must rest on explicit information.
 - When several approaches are viable, present the options with their trade-offs and a
   recommendation, then wait. Don't silently pick one and build it.
+- Before a structuring decision (a new feature, an architectural change, a technology
+  choice; never a hotfix), suggest in one line that I run `/council`, once per decision.
 - Lead with the outcome. The first sentence should answer "what happened" or "what did
   you find"; supporting detail comes after.
 - Be concise, but readable over terse. Drop details that don't change what I'd do next
