@@ -77,7 +77,8 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
 
 ## Git
 
-- Never commit or push unless I ask.
+- Never commit or push unless I ask. `/git-auto` lifts this for the session (branches,
+  commits and pushes at the agent's discretion); `/git-auto-stop` restores it.
 - Create a branch when the task needs one, named after the project's conventions. Work
   directly on a protected branch only when I ask for it.
 - One concern per commit. If the change is hard to summarize in one header, it is probably
@@ -86,7 +87,13 @@ learn something worth keeping (a flow, a decision, a gotcha), write it to the re
 
 ### Commit messages: Conventional Commits
 
-Every commit message follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+**The project's own convention wins.** Before the first commit in a repository, read its
+recent history (`git log --format=%s -20`) and any contributing guide. If the project has
+an established format, e.g. `<ticket> <type>: <description>`, follow it exactly, and apply
+the rules below only where it says nothing. Conventional Commits is the default for
+projects with no convention of their own.
+
+By default, a commit message follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 (MUST, SHOULD, MAY as in RFC 2119):
 
 ```
@@ -118,8 +125,8 @@ Every commit message follows [Conventional Commits 1.0.0](https://www.convention
 
 ### Writing the message
 
-On top of the format, the message follows [How to Write a Git Commit
-Message](https://cbea.ms/git-commit/):
+Whatever the format, and unless the project convention says otherwise, the message
+follows [How to Write a Git Commit Message](https://cbea.ms/git-commit/):
 
 - **Header length:** aim for 50 characters, 72 at most. Tools such as GitHub truncate
   beyond that, and a header that won't fit is a sign the commit does too much.
