@@ -5,7 +5,7 @@ if ! command -v whiptail >/dev/null 2>&1; then
     exit 1
 fi
 
-SOFTWARES="git jq curl sqlite3 ffmpeg iproute2 net-tools sshfs 7zip htop nodejs npm filezilla firefox libreoffice gimp inkscape easytag asunder nvm docker php claude code wezterm tailscale"
+SOFTWARES="git jq curl sqlite3 ffmpeg iproute2 net-tools sshfs 7zip htop nodejs npm filezilla firefox libreoffice gimp inkscape easytag asunder nvm docker php claude code claude_desktop wezterm tailscale"
 
 is_selected() {
     case "$2" in
@@ -19,6 +19,7 @@ is_installed() {
         nvm)     [ -d "$HOME/.nvm" ] ;;
         7zip)    command -v 7z >/dev/null 2>&1 ;;
         wezterm) dpkg -s wezterm-nightly >/dev/null 2>&1 ;;
+        claude_desktop) dpkg -s claude-desktop >/dev/null 2>&1 ;;
         docker|php|claude|code|tailscale) command -v "$1" >/dev/null 2>&1 ;;
         *)       dpkg -s "$1" >/dev/null 2>&1 ;;
     esac
@@ -32,6 +33,7 @@ describe() {
         php)     echo "PHP + composer (php.new) " ;;
         claude)  echo "Claude Code " ;;
         code)    echo "Visual Studio Code " ;;
+        claude_desktop) echo "Claude Desktop " ;;
         tailscale) echo "Tailscale client " ;;
     esac
 }
@@ -70,6 +72,15 @@ install_claude() {
 
 install_code() {
     utilux-install code
+}
+
+install_claude_desktop() {
+    repository="https://downloads.claude.ai/claude-desktop/apt/stable"
+    package=$(curl -fsSL "$repository/dists/stable/main/binary-$(dpkg --print-architecture)/Packages" | grep '^Filename: pool/main/c/claude-desktop/claude-desktop_' | sort -V | tail -n 1 | cut -d' ' -f2)
+    installer=$(mktemp --suffix=.deb)
+    curl -fL -o "$installer" "$repository/$package"
+    sudo apt-get install -y "$installer"
+    rm "$installer"
 }
 
 install_wezterm() {
