@@ -39,7 +39,7 @@ var layout = {
                         },
                         "/General": {
                             "groupingStrategy": "0",
-                            "launchers": "applications:slack.desktop,applications:com.microsoft.VSCode.desktop,applications:chrome-dgeamngojanepclobfocibdhooadljbj-Default.desktop",
+                            "launchers": "applications:slack.desktop,applications:code.desktop,applications:resound.desktop",
                             "middleClickAction": "Close"
                         }
                     },
@@ -56,7 +56,7 @@ var layout = {
                 {
                     "config": {
                         "/": {
-                            "popupHeight": "451",
+                            "popupHeight": "400",
                             "popupWidth": "560"
                         },
                         "/Appearance": {
