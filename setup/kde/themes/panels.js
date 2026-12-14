@@ -10,8 +10,8 @@ var layout = {
                 {
                     "config": {
                         "/": {
-                            "popupHeight": "517",
-                            "popupWidth": "655"
+                            "popupHeight": "525",
+                            "popupWidth": "665"
                         },
                         "/General": {
                             "favoritesPortedToKAstats": "true",
@@ -39,7 +39,7 @@ var layout = {
                         },
                         "/General": {
                             "groupingStrategy": "0",
-                            "launchers": "applications:slack.desktop,applications:code.desktop,applications:resound.desktop",
+                            "launchers": "applications:slack.desktop,applications:com.microsoft.VSCode.desktop,applications:resound.desktop",
                             "middleClickAction": "Close"
                         }
                     },
