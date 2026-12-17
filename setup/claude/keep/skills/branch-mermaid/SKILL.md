@@ -76,14 +76,16 @@ and keep only its conclusions.
 - **At most about 25 nodes.** Beyond that, merge leaf classes of the same role into one node, or drop what does not
   change the reader's picture. Leave out tests, docs, config wiring and migrations unless they are part of the
   architecture (a versioned prompt folder is; a service provider line is not).
-- Colours, by role, appended at the end:
+- Colours, by role, appended at the end. They are the accent tokens of Bitbucket's dark mode (Atlassian design
+  tokens, `atlassian-dark` theme): `background-accent-*-subtler` fill, `border-accent-*` stroke, `text-accent-*`
+  text.
 
 ```
-    classDef entry fill:#fef3c7,stroke:#d97706,color:#000
-    classDef feature fill:#dbeafe,stroke:#2563eb,color:#000
-    classDef common fill:#dcfce7,stroke:#16a34a,color:#000
-    classDef model fill:#ede9fe,stroke:#7c3aed,color:#000
-    classDef ext fill:#f3f4f6,stroke:#6b7280,color:#000
+    classDef entry fill:#533F04,stroke:#CF9F02,color:#EED12B
+    classDef feature fill:#123263,stroke:#4688EC,color:#8FB8F6
+    classDef common fill:#164B35,stroke:#2ABB7F,color:#7EE2B8
+    classDef model fill:#48245D,stroke:#BF63F3,color:#D8A0F7
+    classDef ext fill:#303134,stroke:#7E8188,color:#A9ABAF
 ```
 
 `entry` for the caller, `feature` for the code specific to the feature, `common` for code meant to be reused by
@@ -101,17 +103,37 @@ key, otherwise the branch name with `/` replaced by `-`. Never in the repository
    ```json
    {"executablePath": "<path of the browser>", "args": ["--no-sandbox"]}
    ```
-3. mermaid-cli runs through `npx`. If `@mermaid-js/mermaid-cli` is in neither a global install nor the npx cache
+3. Write `config.json`, the dark theme for everything the `classDef` lines do not colour (background, subgraphs,
+   arrows, titles), from the same Atlassian dark tokens (`surface`, `surface-raised`, `text`, `text-subtle`):
+   ```json
+   {
+     "theme": "base",
+     "themeVariables": {
+       "darkMode": true,
+       "background": "#1F1F21",
+       "primaryColor": "#242528",
+       "primaryBorderColor": "#7E8188",
+       "primaryTextColor": "#CECFD2",
+       "clusterBkg": "#242528",
+       "clusterBorder": "#4B4D51",
+       "titleColor": "#CECFD2",
+       "lineColor": "#A9ABAF",
+       "edgeLabelBackground": "#242528",
+       "textColor": "#CECFD2"
+     }
+   }
+   ```
+4. mermaid-cli runs through `npx`. If `@mermaid-js/mermaid-cli` is in neither a global install nor the npx cache
    (`ls ~/.npm/_npx/*/node_modules/@mermaid-js/mermaid-cli`), its first run downloads about 50 MB from the npm
    registry: **ask the user before running it**. Never fall back to an online renderer (mermaid.live, mermaid.ink,
    Kroki): it would send the code structure to a third party.
-4. Render:
+5. Render:
    ```bash
-   npx -y @mermaid-js/mermaid-cli -i architecture.mmd -o architecture.png -p puppeteer.json -s 2 -b white
+   npx -y @mermaid-js/mermaid-cli -i architecture.mmd -o architecture.png -p puppeteer.json -c config.json -s 2 -b '#1F1F21'
    ```
    `-s 2` doubles the resolution; there is no `--width` option. Without a local browser, set nothing and let
    Puppeteer download its own, after asking, since that is another download.
-5. **Look at the PNG** with the image reader before sending it. Fix and render again if a label is cut, two boxes
+6. **Look at the PNG** with the image reader before sending it. Fix and render again if a label is cut, two boxes
    overlap, an arrow crosses the whole diagram for nothing, or the diagram is too tall to read: reorder the nodes
    and subgraphs (Mermaid lays them out in declaration order), shorten labels, or switch a dense part to
    `direction LR`.
