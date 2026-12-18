@@ -4,10 +4,11 @@ description: >-
   Review of a colleague's PR: their branch is fetched into a detached worktree,
   a context-free subagent reviews it cold (effort xhigh), each finding is
   reproduced on the main clone borrowed through a lock (`gxlock`), in the
-  browser with Playwright or with a test. The user picks findings; for each
-  one, a comment is drafted (file and line, problem in 2-3 sentences, proposed
-  solution, prompt for Claude Code), and the user chooses which ones the agent
-  posts inline on the PR through the Tower MCP. Argument: a branch or a ticket
+  browser with Playwright or with a test. For each confirmed finding, a
+  comment is drafted and shown for preview (file and lines, problem, proposed
+  solution, prompt for an AI agent); the user chooses which ones the agent
+  posts inline on the PR through the Tower MCP. It never fixes the code.
+  Argument: a branch or a ticket
   key (`/branch-feedback SCRUM-123`). Use when the user invokes
   `/branch-feedback`, asks "relis la PR de <collègue>", "review la branche de
   SCRUM-123", "fais une revue de la PR 9884 et propose des commentaires". Not
@@ -20,6 +21,11 @@ description: >-
 The goal is to leave feedback on the PR that is proven, short and directly
 actionable. Nothing is pushed to the colleague's branch: read, reproduce,
 comment. Nothing is posted without the user's choice.
+
+**This skill never fixes anything.** The code belongs to the colleague: no fix
+is developed, proposed or offered, at any step, neither in the text nor in the
+end-of-turn question and its buttons. Each confirmed finding becomes a
+comment draft shown for preview (step 5), never a code change.
 
 **Stop if a Tower call or a command fails**: everything after depends on it.
 
@@ -177,39 +183,29 @@ From the review worktree:
 | **not reproduced** | attempted with no effect, or out of reach locally. Say what was attempted and what would settle it |
 | **dismissed** | wrong on reading the code, with the reason in one line |
 
-## 5. Present and let the user choose
+## 5. Present the comments that could be posted
 
-- The confirmed findings, from most to least severe, numbered, through
-  `ReportFindings` when the tool is available (verdict `CONFIRMED`; severity
-  `important` for a blocking or major issue introduced by the branch,
-  `pre_existing` for an earlier defect, `nit` for a minor one), otherwise as a
-  table. Each one says what was run, what was observed, and the absolute path
-  of the screenshot if there is one.
-- Then, separately and as text: the findings not reproduced, the dismissed ones
-  with their reason, the findings already flagged on the PR, and the
-  unverified areas.
+Once the reproduction pass is over, draft directly one comment per confirmed
+finding, from most to least severe, numbered. Never present the findings
+through `ReportFindings`: the host renders it as a review to apply, which
+leads to offering fixes.
 
-Ask which ones to keep, by their numbers. The user may also keep a point that
-was not reproduced; its comment will then say so. No point kept: go to step 8.
-
-## 6. Draft the comments
-
-One comment per kept finding, written in the user's language (French with
-proper accents, for this user), in the following format:
+Each comment is written in the user's language (French with proper accents,
+for this user), in the following format:
 
 ````markdown
 **<label> :** <title in a few words>
 
-`<file>:<line>`
+**Fichier / lignes concernées** : `<file>:<line or line range>`
 
-**Problem**: <2 or 3 sentences: the scenario and the wrong result, then what was observed when reproducing it.>
+**Problème rencontré** : <2 or 3 sentences: the scenario and the wrong result, then what was observed when reproducing it.>
 
-**Proposed solution**: <the fix in one or two sentences, with the useful snippet of code if it is short.>
+**Solution proposée** : <the fix in one or two sentences, with the useful snippet of code if it is short.>
 
-**Prompt for Claude Code**
+**Prompt pour IA**
 
 ```text
-<A self-contained instruction, to paste as is into the colleague's session: the file and the line, the problem and the scenario that reproduces it, the expected fix, and the test that must cover it.>
+<A self-contained instruction, to paste as is into the colleague's AI agent: the file and the lines, the problem and the scenario that reproduces it, the expected fix, and the test that must cover it.>
 ```
 ````
 
@@ -219,26 +215,32 @@ proper accents, for this user), in the following format:
 - No pleasantries, no rephrasing of the code the colleague has in front of
   them, no mention of the agent or of the cold review.
 - **Anchoring**: `path` is the path in the repository, `line` the line in the
-  branch's version. A file absent from the PR's files cannot carry an inline
-  comment: anchor the comment on the PR line that causes the problem, or,
-  failing that, make it a general comment that keeps `<file>:<line>` in its
-  body. Say so in the proposal.
+  branch's version (the first line of a range). A file absent from the PR's
+  files cannot carry an inline comment: anchor the comment on the PR line that
+  causes the problem, or, failing that, make it a general comment that keeps
+  `<file>:<line>` in its body. Say so under the comment.
+- Under each comment, outside its body, one line of proof: what was run, what
+  was observed, and the absolute path of the screenshot if there is one.
 
-Present the comments numbered, with their anchoring, and ask which ones to
-post. The user may rewrite one: take their version as is. Their choice
-validates the texts displayed, and only those.
+Then, separately and as text: the findings not reproduced (what was attempted),
+the dismissed ones with their reason, the findings already flagged on the PR,
+and the unverified areas.
 
-## 7. Post
+Ask which comments to post, by their numbers. The user may also ask for a
+comment on a finding that was not reproduced (its body then says so), or
+rewrite one: take their version as is. Their choice validates the texts
+displayed, and only those. No comment chosen: go to step 7.
+
+## 6. Post
 
 For each chosen comment: `comment_pull_request` with `repository`, `number`,
 `body`, `path` and `line` (neither of the last two for a general comment).
 Never approve or request changes on the PR: that verdict belongs to the user.
 
-## 8. Report and cleanup
+## 7. Report and cleanup
 
 - Comments posted: `path:line` and title.
-- Findings kept but not posted, not kept, not reproduced and dismissed, one
-  line each.
+- Comments not posted, findings not reproduced and dismissed, one line each.
 - `gxlock status`: the lock must be released.
 
 Remove the review worktree: `ExitWorktree` (`keep`) if you are in it, then
