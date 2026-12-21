@@ -1,15 +1,14 @@
 # tower-pr-comments
 
-`tower-handler.sh` is the Tower connector handler for two events. It also serves the `tower-ticket-dev` skill.
+`tower-handler.sh` is the Tower connector handler for two events.
 
 | Event | Payload | What happens |
 |---|---|---|
 | `pr.commented` | sent by Tower | KDE notification with **Traiter** / **Ignorer**. Only **Traiter** opens a WezTerm window on `/tower-pr-comments <repository> <number>`, which asks for approval twice. |
 | `dev.auto` | `{"pr": 9884}` | WezTerm window right away on `/tower-pr-comments <repository> 9884 auto`: comments fixed or rejected, pushed and resolved, no question asked. |
-| `dev.auto` | `{"ticket": "SCRUM-123"}` | WezTerm window right away on `/tower-ticket-dev <repository> SCRUM-123`: worktree, first development, push, draft pull request. |
 
-`dev.auto` also takes `repository` (slug, `evoliz` by default) and `prompt`, extra instructions handed to the agent. It
-needs exactly one of `pr` or `ticket`; otherwise the handler fails and Tower records the error in the delivery.
+`dev.auto` also takes `repository` (slug, `evoliz` by default) and `prompt`, extra instructions handed to the agent. Without
+a pull request number in `pr`, the handler fails and Tower records the error in the delivery.
 
 `dev.auto` runs Claude Code with `--permission-mode auto`, so it never waits on a permission prompt while you are away;
 the WezTerm window stays open to follow or stop it.

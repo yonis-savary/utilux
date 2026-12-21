@@ -5,7 +5,6 @@ HANDLER_PATH="$(dirname "$(realpath "$0")")"
 REPOSITORIES_PATH="$HOME/.local/share/utilux/gxt/repositories/bitbucket.org"
 WORKSPACE="triiptic"
 DEFAULT_REPOSITORY="evoliz"
-TICKET_PATTERN='^[A-Z][A-Z0-9_]*-[0-9]+$'
 
 handle_event()
 {
@@ -39,30 +38,18 @@ on_pr_commented()
 
 on_dev_auto()
 {
-    local message=$1 repository pr ticket instructions command
+    local message=$1 repository pr instructions command
     repository=$(jq -r --arg default "$DEFAULT_REPOSITORY" '.payload.repository // $default' <<<"$message")
     repository=${repository##*/}
     pr=$(jq -r '.payload.pr // empty' <<<"$message")
-    ticket=$(jq -r '.payload.ticket // empty' <<<"$message")
     instructions=$(jq -r '.payload.prompt // empty' <<<"$message")
 
-    if [ -n "$pr" ] && [ -n "$ticket" ] || [ -z "$pr$ticket" ]; then
-        echo "dev.auto needs exactly one of 'pr' or 'ticket', got pr='$pr' ticket='$ticket'" >&2
-        exit 1
-    fi
-
-    if [ -n "$pr" ] && [[ ! $pr =~ ^[0-9]+$ ]]; then
+    if [[ ! $pr =~ ^[0-9]+$ ]]; then
         echo "dev.auto 'pr' must be a pull request number, got '$pr'" >&2
         exit 1
     fi
 
-    if [ -n "$ticket" ] && [[ ! $ticket =~ $TICKET_PATTERN ]]; then
-        echo "dev.auto 'ticket' must be a Jira key such as SCRUM-123, got '$ticket'" >&2
-        exit 1
-    fi
-
     command="/tower-pr-comments $repository $pr auto"
-    [ -n "$ticket" ] && command="/tower-ticket-dev $repository $ticket"
     [ -n "$instructions" ] && command+=$'\n\nConsignes supplémentaires : '"$instructions"
 
     detach launch "$repository" "$command" --permission-mode auto

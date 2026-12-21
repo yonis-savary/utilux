@@ -17,7 +17,6 @@ description: >-
   client`). Use when the user invokes `/tower-qa-chart`, asks "fais une passe QA
   complète de", "explore tous les cas limites de ce formulaire", "arbre de
   possibilités de la fonctionnalité", "flow chart QA dans Tower".
-disable-model-invocation: true
 ---
 
 # QA pass charted in Tower
@@ -31,9 +30,10 @@ what really happens next to what should happen.
 makes (`Saisir une désignation`, `Cliquer sur ✦`, `Choisir une action`,
 `Appliquer`); a decision is the choice the user makes at that point, or the answer
 the screen gives. The nominal choice carries the journey on to the next step; the
-others end in an expected result next to the actual one. Developers and the product
-team read it top to bottom as a user would use the feature, and answer one question
-per leaf: *is this actual result the expected one?*
+others end in a result block holding the expected result and, when it diverges,
+the actual one. Developers and the product team read it top to bottom as a user
+would use the feature: green leaves match, red ones diverge, and blue ones have no
+expected result yet, for them to settle.
 
 **The scope is what the user can do through the UI**: type, paste, pick, tick,
 click, navigate, wait, in every combination the screen offers. A state the user
@@ -51,6 +51,11 @@ with its own Playwright script and its own isolated accounts.
 
 ## 1. Pin down the target
 
+- **Specification**: when the conversation is attached to a Tower sprint holding
+  the page `<key> — Requirements` (A) and the diagram `<key> — Architecture` (B), read
+  both (`get_doc_page`, `get_diagram`). Their rules, acceptance criteria and
+  accepted gaps are the first source of expected results, cited as
+  `<key> — Requirements, <section>` or `<key> — Architecture, <node id>`.
 - **Ticket**: the key in the argument. Read it through the Tower MCP
   (`get_jira_issue`, attachments with `get_jira_attachment` when they hold
   mock-ups or specifications), with its comments.
@@ -195,6 +200,9 @@ empty: the lots fill them.
   expected result only when the code clearly states an intent (a validation
   message, a business rule); the code's behaviour is never its own expectation.
 - Without a source, `expected` is `{"text": "À valider", "source": null}`.
+- An expected result that comes from a ticket names its key in the chart's text
+  (see step 9), so a reader can trace the requirement without opening the
+  description.
 - `verdict`: `matches`, `diverges`, `to-validate` (no expected result), or
   `blocked` (the path could not be played, with why in `actual.text`).
 - An error, a crash, a console error or a failed request is an actual result:
@@ -382,22 +390,23 @@ Mapping from the tree, flowchart nodes only:
 | `choice` node | `decision` | the gesture and its question (`Saisir une désignation ?`) ; description: its constraints per layer |
 | `response` node | `decision` | what the screen answers (`Réponse affichée ?`) |
 | branch | edge from its `decision` | `<n>. <condition>`, numbered in the order of evaluation |
-| branch's expected result | `expected` | `Attendu : <text>` ; description: its source, or « À valider par le produit » |
-| branch's actual result | `actual` | `<✅ / ❌ / ❓ / ⛔> <text>` ; description: the classes covered with the value of each, screenshot paths, console or HTTP errors, non-deterministic results |
+| branch's results | `result` | no label; `expected`: the expected text, followed by the ticket key in parentheses when its source is a ticket (`Bouton grisé, popover « 5000 caractères maximum » (SCRUM-123)`); `actual`: the actual text, **only when the verdict is not `matches`**; `challenge: true` when the verdict is `to-validate` (no expected result); description: the source of the expected result, the classes covered with the value of each, screenshot paths, console or HTTP errors, non-deterministic results |
 
 - Edges: journey → its `start`; a `step` → its `next`; a `decision` → each branch's
-  `expected`, labelled with the condition; `expected` → `actual`. A branch that goes
-  on links its `actual` to its `next` node, or the `decision` directly to it,
+  `result`, labelled with the condition. A branch that goes on links its `result`
+  to its `next` node, or the `decision` directly to it,
   labelled with the condition, when it has no result to check at that point. A
   branch that joins an existing node links to that node: never draw a node twice.
 - Write the nodes and edges in the journey's order, and the edges of each decision
   in the order of evaluation: the editor lays the branches out from left to right
   in the document's order.
-- The icon gives the verdict at a glance: ✅ matches, ❌ diverges, ❓ to validate,
-  ⛔ blocked.
+- The editor colours a result from its fields: green when `actual` is empty or
+  matches `expected` (case and whitespace ignored), red when they differ, blue
+  when `challenge` is set. A `blocked` branch is a divergence: `actual` starts
+  with `Bloqué :` and says why the path could not be played.
 - Labels stay short (one line); the details go in the description.
-- Ids are stable slugs from the tree (`saisir`, `saisir-trop-long-expected`,
-  `saisir-trop-long-actual`), so a later pass can update the same chart.
+- Ids are stable slugs from the tree (`saisir`, `saisir-trop-long`), so a later
+  pass can update the same chart.
 - No `layout`: the editor places the nodes.
 - Title: `QA <key> — <feature>`.
 - Beyond 300 nodes or 600 edges, one diagram per journey, or per part of the main
